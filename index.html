@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AQUA-NEXUS | Smart Water Decision Engine</title>
+  <meta name="description" content="Smart Water Decision Engine for agricultural and household telemetry monitoring." />
+  <meta property="og:title" content="AQUA-NEXUS | Smart Water Decision Engine" />
+  <meta property="og:description" content="Smart Water Decision Engine for agricultural and household telemetry monitoring." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Firebase SDKs (v8 Compat) -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Mukta+Malar:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body id="mainBody" class="font-['Sora'] min-h-screen text-slate-800 bg-cover bg-center bg-fixed transition-all duration-700 bg-agri-full">
+
+  <!-- BACKGROUND OVERLAY -->
+  <div class="fixed inset-0 bg-slate-950/55 backdrop-blur-[2px] pointer-events-none z-0"></div>
+
+  <!-- MULTI-STEP LOGIN MODAL -->
+  <div id="loginModal" class="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div class="glass-card bg-white/95 p-7 md:p-8 rounded-3xl max-w-md w-full border border-white/60 shadow-2xl space-y-5 my-auto">
+      <div class="text-center">
+        <div class="w-14 h-14 rounded-2xl bg-[#0284c7] text-white text-2xl font-bold flex items-center justify-center mx-auto mb-3 shadow-lg">💧</div>
+        <h2 class="text-2xl font-extrabold text-slate-900">AQUA-NEXUS</h2>
+        <p id="loginSubtitle" class="text-xs text-slate-500 mt-1 font-semibold">Select your account authorization type</p>
+      </div>
+
+      <!-- STEP 1: USER vs OFFICER SELECTION -->
+      <div id="loginStep1" class="space-y-4">
+        <label id="lblAuthType" class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block text-center">I am signing in as:</label>
+        <div class="grid grid-cols-2 gap-4">
+          <button type="button" onclick="goToStep2('user')" class="p-5 rounded-2xl font-extrabold text-sm border-2 border-sky-100 bg-sky-50/80 text-[#0284c7] hover:border-[#0284c7] hover:bg-sky-100 transition-all flex flex-col items-center gap-2 shadow-sm">
+            <span class="text-3xl">👨‍🌾</span>
+            <span id="btnCitizenLabel">FARMER / CITIZEN</span>
+          </button>
+          <button type="button" onclick="goToStep2('officer')" class="p-5 rounded-2xl font-extrabold text-sm border-2 border-indigo-100 bg-indigo-50/80 text-indigo-700 hover:border-indigo-600 hover:bg-indigo-100 transition-all flex flex-col items-center gap-2 shadow-sm">
+            <span class="text-3xl">🛡️</span>
+            <span id="btnOfficerLabel">PUBLIC OFFICER</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- STEP 2A: CITIZEN / FARMER LOGIN & PROFILE SETUP -->
+      <form id="loginStep2User" onsubmit="handleFinalLogin(event, 'user')" class="hidden space-y-3.5">
+        <div>
+          <label id="lblSectorProfile" class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block mb-1.5">Select User Sector Profile</label>
+          <div class="grid grid-cols-2 gap-3">
+            <button type="button" id="btnSubAgri" onclick="setSubRole('user', 'agriculture')" class="py-2.5 px-3 rounded-xl font-extrabold text-xs border border-[#0284c7] bg-sky-50 text-[#0284c7]">🌾 Agriculture</button>
+            <button type="button" id="btnSubHouse" onclick="setSubRole('user', 'house')" class="py-2.5 px-3 rounded-xl font-extrabold text-xs border border-slate-200 bg-slate-100 text-slate-600">🏠 Household</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-[11px] font-bold text-slate-500 block mb-1">Farmer Name</label>
+            <input id="loginFarmerName" type="text" value="Aravind Kumar" placeholder="Farmer Name" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0284c7]" required />
+          </div>
+          <div>
+            <label id="lblMobilePhone" class="text-[11px] font-bold text-slate-500 block mb-1">Mobile / Farmer ID</label>
+            <input id="userPhoneInput" type="tel" value="+919597268190" placeholder="+91 98765 43210" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0284c7]" required />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="text-[11px] font-bold text-slate-500 block mb-1">Land Size</label>
+            <div class="flex gap-1">
+              <input id="loginLandSize" type="number" step="0.1" min="0.1" value="4.5" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 tabular-nums" required />
+              <select id="loginLandUnit" class="px-1.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700">
+                <option value="acres">ac</option>
+                <option value="hectares">ha</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-500 block mb-1">Water Avail (L)</label>
+            <input id="loginWaterAvail" type="number" min="100" step="100" value="18500" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 tabular-nums" required />
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-500 block mb-1">Tank Size (L)</label>
+            <input id="loginTankSize" type="number" min="500" step="500" value="25000" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 tabular-nums" required />
+          </div>
+        </div>
+
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="backToStep1()" id="btnBackUser" class="w-1/3 py-3 rounded-xl bg-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-300 transition-all">← Back</button>
+          <button type="submit" id="btnAccessDash" class="w-2/3 py-3 rounded-xl bg-[#0284c7] text-white font-extrabold text-xs shadow-md hover:bg-sky-700 transition-all">ACCESS DASHBOARD</button>
+        </div>
+      </form>
+
+      <!-- STEP 2B: PUBLIC OFFICER LOGIN FORM -->
+      <form id="loginStep2Officer" onsubmit="handleFinalLogin(event, 'officer')" class="hidden space-y-4">
+        <div>
+          <label id="lblJurisdiction" class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block mb-2">Select Administrative Jurisdiction</label>
+          <div class="grid grid-cols-2 gap-3">
+            <button type="button" id="btnSubVillage" onclick="setSubRole('officer', 'village')" class="py-3 px-4 rounded-xl font-extrabold text-xs border border-emerald-600 bg-emerald-50 text-emerald-800">🌾 Village Officer</button>
+            <button type="button" id="btnSubCity" onclick="setSubRole('officer', 'city')" class="py-3 px-4 rounded-xl font-extrabold text-xs border border-slate-200 bg-slate-100 text-slate-600">🏙️ City Officer</button>
+          </div>
+        </div>
+
+        <div>
+          <label id="lblBadgeId" class="text-xs font-extrabold text-slate-500 uppercase tracking-wider block mb-1">Officer Mobile / Badge ID</label>
+          <input id="officerIdInput" type="text" value="+919597268190" placeholder="+91 98765 43210 or Badge ID" class="w-full px-4 py-3 rounded-xl bg-slate-100 border border-slate-200 font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-600" required />
+        </div>
+
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="backToStep1()" id="btnBackOfficer" class="w-1/3 py-3 rounded-xl bg-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-300 transition-all">← Back</button>
+          <button type="submit" id="btnEnterCommand" class="w-2/3 py-3 rounded-xl bg-indigo-600 text-white font-extrabold text-xs shadow-md hover:bg-indigo-700 transition-all">ENTER COMMAND CENTER</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- APP SHELL: PERSISTENT SIDEBAR + MAIN VIEWPORT -->
+  <div class="relative z-10 min-h-screen flex">
+
+    <!-- MOBILE SIDEBAR BACKDROP -->
+    <div id="sidebarBackdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-950/60 z-40 hidden lg:hidden"></div>
+
+    <!-- SIDEBAR NAVIGATION (9 PAGES) -->
+    <aside id="appSidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 shrink-0 bg-slate-950/90 backdrop-blur-xl border-r border-white/15 text-slate-100 flex flex-col justify-between p-4 transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <div class="space-y-5 overflow-y-auto pr-1">
+        <div class="flex items-center justify-between px-2 pt-1">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-[#0284c7] text-white font-bold text-lg flex items-center justify-center shadow">💧</div>
+            <div>
+              <h1 class="text-base font-extrabold tracking-tight text-white whitespace-nowrap">AQUA-NEXUS</h1>
+              <p class="text-[10px] text-cyan-200/80 font-medium">Decision Engine</p>
+            </div>
+          </div>
+          <button type="button" onclick="toggleMobileSidebar(false)" class="lg:hidden text-slate-300 hover:text-white text-sm px-2 py-1">✕</button>
+        </div>
+
+        <nav class="space-y-1" aria-label="Primary Navigation">
+          <button type="button" onclick="navigateTo('home')" data-nav="home" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-left transition-colors bg-[#0284c7] text-white whitespace-nowrap">
+            <span>🏠</span><span id="navHome">Home</span>
+          </button>
+          <button type="button" onclick="navigateTo('farmer')" data-nav="farmer" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-left transition-colors text-slate-300 hover:bg-white/10 hover:text-white whitespace-nowrap">
+            <span>👨‍🌾</span><span id="navFarmer">Farmer Dashboard</span>
+          </button>
+          <button type="button" onclick="navigateTo('climate')" data-nav="climate" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-left transition-colors text-slate-300 hover:bg-white/10 hover:text-white whitespace-nowrap">
+            <span>🌦️</span><span id="navClimate">Climate Monitor</span>
+          </button>
+          <button type="button" onclick="navigateTo('soil')" data-nav="soil" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-left transition-colors text-slate-300 hover:bg-white/10 hover:text-white whitespace-nowrap">
+            <span>🌱</span><span id="navSoil">Soil Health</span>
+          </button>
+          <button type="button" onclick="navigateTo('water')" data-nav="water" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-left transition-colors text-slate-300 hover:bg-white/10 hover:text-white whitespace-nowrap">
+            <span>🚰</span><span id="navWater">Water Management</span>
+          </button>
+          <button type="button" onclick="navigateTo('irrigation')" data-nav="irrigation" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-left transition-colors text-slate-300 hover:bg-white/10 hover:text-white whitespace-nowrap">
+            <span>⚙️</span><span id="navIrrigation">Smart Irrigation</span>
+          </button>
+          <button type="button" onclick="navigateTo('advisor')" data-nav="advisor" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-left transition-colors text-slate-300 hover:bg-white/10 hover:text-white whitespace-nowrap">
+            <span>🤖</span><span id="navAdvisor">AI Farm Advisor</span>
+          </button>
+          <button type="button" onclick="navigateTo('analytics')" data-nav="analytics" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-left transition-colors text-slate-300 hover:bg-white/10 hover:text-white whitespace-nowrap">
+            <span>📊</span><span id="navAnalytics">Analytics</span>
+          </button>
+          <button type="button" onclick="navigateTo('alerts')" data-nav="alerts" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-left transition-colors text-slate-300 hover:bg-white/10 hover:text-white whitespace-nowrap">
+            <span class="flex items-center gap-3"><span>🚨</span><span id="navAlerts">Alerts</span></span>
+            <span id="navAlertCount" class="text-[10px] font-extrabold text-amber-300 tabular-nums">3</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="pt-4 border-t border-white/10 space-y-2.5">
+        <div class="px-2 text-[11px] text-slate-300">
+          <p class="font-bold text-white truncate" id="sidebarUserName">Not Logged In</p>
+          <p id="userSessionBadge" class="text-[10px] text-cyan-200/80 truncate">Session Standby</p>
+        </div>
+        <button type="button" onclick="logout()" id="btnSignOut" class="w-full py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors text-center">
+          🔒 Sign Out / Switch Farmer
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT WORKSPACE -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+      <!-- TOP BAR -->
+      <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-slate-200/80 px-4 md:px-8 py-3 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <button type="button" onclick="toggleMobileSidebar(true)" class="lg:hidden px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-800 text-sm font-bold">☰</button>
+          <div class="flex items-center gap-2 text-xs md:text-sm font-bold text-slate-800 truncate">
+            <span class="text-slate-400">AQUA-NEXUS</span>
+            <span class="text-slate-300">/</span>
+            <span id="headerPageTitle" class="text-[#0284c7] truncate">Home</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 shrink-0">
+          <!-- GLOBAL VOICE CONTROL COMPONENT -->
+          <div id="globalVoiceControlBar" class="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700">
+            <button type="button" onclick="aquaGlobalVoice.toggleEnabled()" id="globalVoiceMasterBtn" class="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-800 hover:bg-slate-300 transition-colors flex items-center gap-1.5">
+              <span id="globalVoiceIcon">🔇</span>
+              <span id="globalVoiceStatusText">Voice OFF</span>
+            </button>
+            <div id="globalVoiceToolbar" class="hidden sm:flex items-center gap-1.5 pl-1 border-l border-slate-300">
+              <select id="globalVoiceModeSelect" onchange="aquaGlobalVoice.setMode(this.value)" class="bg-white border border-slate-300 rounded-lg px-2 py-0.5 text-[11px] font-bold text-slate-800">
+                <option value="both">🔊 Both (EN+TA)</option>
+                <option value="en">🇬🇧 EN Only</option>
+                <option value="ta">🇮🇳 TA Only</option>
+              </select>
+              <button type="button" onclick="aquaGlobalVoice.replay()" title="Replay" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-200 border border-slate-300 text-slate-800 text-[11px]">🔄 Replay</button>
+              <button type="button" onclick="aquaGlobalVoice.stop()" title="Stop" class="px-2 py-1 rounded-lg bg-white hover:bg-red-50 border border-slate-300 text-red-700 text-[11px]">⏹ Stop</button>
+            </div>
+            <span id="globalVoiceStateBadge" class="hidden md:inline-block px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">Idle</span>
+          </div>
+
+          <div class="bg-slate-100 p-1 rounded-lg border border-slate-200 flex items-center gap-1">
+            <button id="btnLangEN" onclick="switchLanguage('en')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-[#0284c7] text-white whitespace-nowrap shrink-0">English</button>
+            <button id="btnLangTA" onclick="switchLanguage('ta')" class="px-2.5 py-1 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 whitespace-nowrap shrink-0">தமிழ்</button>
+          </div>
+          <div class="hidden sm:flex items-center gap-2 text-xs font-extrabold text-slate-700 whitespace-nowrap shrink-0">
+            <span id="diodeLight" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span id="statusBadge">SYSTEM NORMAL</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- PAGE CONTAINER -->
+      <main class="flex-1 max-w-6xl w-full mx-auto p-4 md:p-8 space-y-6">
+
+        <!-- =============================================================== -->
+        <!-- PAGE 1: HOME                                                    -->
+        <!-- =============================================================== -->
+        <section id="pageHome" class="app-page space-y-6">
+          <div class="glass-card rounded-3xl p-6 md:p-8 bg-white/90 border border-white/60 shadow-lg grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
+            <div class="lg:col-span-2 space-y-3">
+              <p class="text-xs font-extrabold text-[#0284c7] uppercase tracking-wider">Autonomous Hydro-Agronomy Platform</p>
+              <h2 id="homeHeroTitle" class="text-2xl md:text-3xl font-extrabold text-slate-900 leading-tight" style="text-wrap: balance;">
+                AQUA-NEXUS: Super El Niño 2026–27 Smart Water Decision Engine
+              </h2>
+              <p id="homeHeroDesc" class="text-sm text-slate-600 leading-relaxed">
+                Real-time Firebase telemetry, strict 1.50 dS/m salinity lockout, Gemini AI Google Search weather intelligence, automated Telegram bilingual alerts, and multi-farmer water sharing for the Cauvery Delta and urban clusters.
+              </p>
+              <div class="flex flex-wrap gap-3 pt-1">
+                <button type="button" onclick="navigateTo('farmer')" class="px-4 py-2.5 rounded-xl bg-[#0284c7] hover:bg-sky-700 text-white text-xs font-extrabold shadow-sm transition-colors">
+                  Open Farmer Dashboard
+                </button>
+                <button type="button" onclick="navigateTo('climate')" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-sm transition-colors">
+                  Launch Climate Visualizer
+                </button>
+                <button type="button" onclick="navigateTo('climate'); runClimateWarningAgent()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow-sm transition-colors">
+                  🛰️ Run Climate & Rainfall Agent
+                </button>
+                <button type="button" onclick="navigateTo('irrigation'); setTimeout(() => document.getElementById('aiCropEngineSection')?.scrollIntoView({ behavior: 'smooth' }), 50); runAutonomousAgent('home_audit')" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition-colors">
+                  ⚡ Run Irrigation Audit
+                </button>
+              </div>
+            </div>
+
+            <div class="rounded-2xl bg-gradient-to-br from-slate-900 to-sky-950 text-white p-5 space-y-3">
+              <div class="flex justify-between items-center border-b border-white/15 pb-2">
+                <span class="text-xs font-bold text-cyan-200 uppercase">Super El Niño 2026–27</span>
+                <span id="homeElNinoBadge" class="text-xs font-extrabold text-amber-300 tabular-nums">Niño 3.4 Watch</span>
+              </div>
+              <div class="space-y-2 text-xs">
+                <div class="flex justify-between"><span class="text-slate-300">Climate Risk Tier</span><span id="homeClimateTier" class="font-extrabold text-emerald-300">Normal</span></div>
+                <div class="flex justify-between"><span class="text-slate-300">Cauvery Delta Rain</span><span id="homeRainMetric" class="font-extrabold tabular-nums">0 mm/hr</span></div>
+                <div class="flex justify-between"><span class="text-slate-300">Salinity Gate (≤ 1.50)</span><span id="homeSalinityGate" class="font-extrabold text-emerald-300 tabular-nums">0.50 dS/m SAFE</span></div>
+                <div class="flex justify-between"><span class="text-slate-300">Firebase RTDB Sync</span><span class="font-extrabold text-cyan-200">Connected</span></div>
+              </div>
+              <button type="button" onclick="runClimateWarningAgent()" id="btnHomeClimateAgent" class="w-full py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-[11px] font-extrabold transition-colors">
+                🌐 Sync Live Niño 3.4 & Alerts
+              </button>
+            </div>
+          </div>
+
+          <!-- LIVE FARM HEALTH SUMMARY -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div class="glass-card rounded-2xl p-5 bg-white/90 border border-white/60 shadow-md">
+              <span id="card1Label" class="text-xs font-bold text-slate-500 uppercase">Water Stress Score</span>
+              <p id="waterStressScore" class="text-3xl font-extrabold text-emerald-600 mt-1.5 tabular-nums">28/100</p>
+              <div class="w-full bg-slate-200 h-2 rounded-full mt-3 overflow-hidden">
+                <div id="stressBar" class="bg-emerald-500 h-2 rounded-full transition-all duration-500" style="width: 28%"></div>
+              </div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-5 bg-white/90 border border-white/60 shadow-md">
+              <span id="reservesLabel" class="text-xs font-bold text-slate-500 uppercase">Estimated Farm Reserves</span>
+              <p id="daysRemaining" class="text-3xl font-extrabold text-[#0284c7] mt-1.5 tabular-nums">8.5 Days</p>
+              <p id="reservesSubtext" class="text-xs text-slate-500 mt-2 font-medium">based on crop soil evapotranspiration</p>
+            </div>
+
+            <div class="glass-card rounded-2xl p-5 bg-white/90 border border-white/60 shadow-md">
+              <span id="storageLabel" class="text-xs font-bold text-slate-500 uppercase">Storage Sump Reservoir</span>
+              <p id="tankLevel" class="text-3xl font-extrabold text-slate-800 mt-1.5 tabular-nums">78%</p>
+              <div class="w-full bg-slate-200 h-2 rounded-full mt-3 overflow-hidden">
+                <div id="tankBar" class="bg-[#0284c7] h-2 rounded-full transition-all duration-500" style="width: 78%"></div>
+              </div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-5 bg-white/90 border border-white/60 shadow-md">
+              <span id="borewellLabel" class="text-xs font-bold text-slate-500 uppercase">Borewell Level</span>
+              <p id="borewellLevel" class="text-3xl font-extrabold text-slate-800 mt-1.5 tabular-nums">65 cm</p>
+              <p id="groundwaterTrend" class="text-xs font-bold text-emerald-600 mt-2">↑ Safe Operating Aquifer</p>
+            </div>
+          </div>
+
+          <!-- OFFICER REGIONAL GRID (SHOWN AUTOMATICALLY FOR VILLAGE / CITY OFFICERS) -->
+          <div id="pageVillage" class="hidden glass-card rounded-3xl p-6 bg-white/95 border border-white/60 shadow-xl space-y-5">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+              <div>
+                <span id="villageSub" class="text-xs font-extrabold text-emerald-700 uppercase">Rural Groundwater Authority Command Center</span>
+                <h3 id="villageTitle" class="text-xl font-extrabold text-slate-900">🌾 Village Regional Water Resource Grid</h3>
+              </div>
+              <span class="text-xs font-bold text-emerald-800">Sector 4 · Rural Cluster</span>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+              <div class="bg-emerald-50 p-3.5 rounded-xl border border-emerald-200">
+                <span id="lblClusterStress" class="text-[11px] font-bold text-emerald-800 uppercase">Cluster Stress</span>
+                <p id="agriAvgStress" class="text-2xl font-extrabold text-emerald-950 mt-1 tabular-nums">36/100</p>
+              </div>
+              <div class="bg-emerald-50 p-3.5 rounded-xl border border-emerald-200">
+                <span id="lblAvgBorewell" class="text-[11px] font-bold text-emerald-800 uppercase">Avg Drawdown</span>
+                <p id="agriAvgBorewell" class="text-2xl font-extrabold text-emerald-950 mt-1 tabular-nums">61 cm</p>
+              </div>
+              <div class="bg-emerald-50 p-3.5 rounded-xl border border-emerald-200">
+                <span id="lblAvgTds" class="text-[11px] font-bold text-emerald-800 uppercase">Avg TDS</span>
+                <p id="agriAvgTds" class="text-2xl font-extrabold text-emerald-950 mt-1 tabular-nums">410 PPM</p>
+              </div>
+              <div class="bg-emerald-50 p-3.5 rounded-xl border border-emerald-200">
+                <span id="lblAvgSal" class="text-[11px] font-bold text-emerald-800 uppercase">Avg Salinity</span>
+                <p id="agriAvgSalinity" class="text-2xl font-extrabold text-emerald-950 mt-1 tabular-nums">0.64 dS/m</p>
+              </div>
+              <div class="bg-emerald-50 p-3.5 rounded-xl border border-emerald-200">
+                <span id="lblActivePumps" class="text-[11px] font-bold text-emerald-800 uppercase">Active Pumps</span>
+                <p class="text-2xl font-extrabold text-emerald-950 mt-1 tabular-nums">14 / 16</p>
+              </div>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-100 text-slate-600 uppercase font-bold">
+                  <tr>
+                    <th id="thAgriPhone" class="p-3">User Phone / ID</th>
+                    <th id="thAgriZone" class="p-3">Crop Zone</th>
+                    <th id="thAgriMoist" class="p-3">Soil Moisture</th>
+                    <th id="thAgriBore" class="p-3">Borewell</th>
+                    <th id="thAgriSal" class="p-3">Salinity (dS/m)</th>
+                    <th id="thAgriFlow" class="p-3">Flow Rate</th>
+                    <th id="thAgriStatus" class="p-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="agriUsersTableBody" class="divide-y divide-slate-100 font-medium text-slate-700 tabular-nums"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="pageCity" class="hidden glass-card rounded-3xl p-6 bg-white/95 border border-white/60 shadow-xl space-y-5">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+              <div>
+                <span id="citySub" class="text-xs font-extrabold text-indigo-700 uppercase">Municipal Water Supply Grid Command Center</span>
+                <h3 id="cityTitle" class="text-xl font-extrabold text-slate-900">🏙️ Metropolitan Water Grid Overview</h3>
+              </div>
+              <span class="text-xs font-bold text-indigo-800">Zone 12 · Urban Metro</span>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+              <div class="bg-indigo-50 p-3.5 rounded-xl border border-indigo-200">
+                <span id="lblUrbanStress" class="text-[11px] font-bold text-indigo-800 uppercase">Urban Stress</span>
+                <p id="cityAvgStress" class="text-2xl font-extrabold text-indigo-950 mt-1 tabular-nums">29/100</p>
+              </div>
+              <div class="bg-indigo-50 p-3.5 rounded-xl border border-indigo-200">
+                <span id="lblAvgOht" class="text-[11px] font-bold text-indigo-800 uppercase">Avg OHT</span>
+                <p id="cityAvgTank" class="text-2xl font-extrabold text-indigo-950 mt-1 tabular-nums">74%</p>
+              </div>
+              <div class="bg-indigo-50 p-3.5 rounded-xl border border-indigo-200">
+                <span id="lblAvgPress" class="text-[11px] font-bold text-indigo-800 uppercase">Avg Pressure</span>
+                <p id="cityAvgPressure" class="text-2xl font-extrabold text-indigo-950 mt-1 tabular-nums">2.3 bar</p>
+              </div>
+              <div class="bg-indigo-50 p-3.5 rounded-xl border border-indigo-200">
+                <span id="lblCitySal" class="text-[11px] font-bold text-indigo-800 uppercase">Tap Salinity</span>
+                <p id="cityAvgSalinity" class="text-2xl font-extrabold text-indigo-950 mt-1 tabular-nums">0.48 dS/m</p>
+              </div>
+              <div class="bg-indigo-50 p-3.5 rounded-xl border border-indigo-200">
+                <span id="lblCityBooster" class="text-[11px] font-bold text-indigo-800 uppercase">Booster Pumps</span>
+                <p class="text-2xl font-extrabold text-indigo-950 mt-1 tabular-nums">8 / 8</p>
+              </div>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-100 text-slate-600 uppercase font-bold">
+                  <tr>
+                    <th id="thCityPhone" class="p-3">User Phone / ID</th>
+                    <th id="thCityWard" class="p-3">Ward Sector</th>
+                    <th id="thCityTank" class="p-3">Tank Level</th>
+                    <th id="thCityPress" class="p-3">Pressure</th>
+                    <th id="thCitySal" class="p-3">Salinity (dS/m)</th>
+                    <th id="thCityUsage" class="p-3">Daily Usage</th>
+                    <th id="thCityStatus" class="p-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="cityUsersTableBody" class="divide-y divide-slate-100 font-medium text-slate-700 tabular-nums"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- WINDY LIVE WEATHER MAP (PRESERVED) -->
+          <div class="glass-card rounded-3xl p-6 bg-white/90 border border-white/60 shadow-md">
+            <div class="flex justify-between items-center mb-4">
+              <div>
+                <span id="weatherSub" class="text-xs font-bold text-[#0284c7] uppercase tracking-wider">Meteorological Radar</span>
+                <h3 id="weatherTitle" class="text-lg font-extrabold text-slate-800 mt-0.5">🌧️ Live Regional Weather & Precipitation Map</h3>
+              </div>
+              <span class="text-xs font-bold text-[#0284c7]">Powered by Windy.com</span>
+            </div>
+            <div class="w-full h-80 rounded-2xl overflow-hidden border border-slate-200 shadow-inner">
+              <iframe id="windyFrame" class="w-full h-full border-0" src="https://embed.windy.com/embed2.html?lat=13.0827&lon=80.2707&detailLat=13.0827&detailLon=80.2707&width=650&height=450&zoom=8&level=surface&overlay=rain&product=ecmwf&menu=&message=true&marker=true&calendar=now&pressure=&type=map&location=coordinates&detail=&metricWind=default&metricTemp=default&radarRange=-1" allowfullscreen></iframe>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- PAGE 2: FARMER DASHBOARD                                        -->
+        <!-- =============================================================== -->
+        <section id="pageFarmer" class="app-page hidden space-y-6">
+
+          <!-- AUTOMATIC LOGIN SUMMARY CARD + VOICE REPLAY -->
+          <div id="farmerLoginSummaryCard" class="glass-card rounded-3xl p-6 bg-gradient-to-r from-[#0284c7] to-teal-700 text-white shadow-xl space-y-4">
+            <div class="flex flex-wrap justify-between items-start gap-4">
+              <div>
+                <p class="text-xs font-bold text-cyan-200 uppercase tracking-wider">Automatic Farmer Login Summary</p>
+                <h2 id="summaryFarmerHeading" class="text-2xl font-extrabold mt-1">Welcome, Aravind Kumar</h2>
+                <p id="summaryFarmerSub" class="text-xs text-cyan-100 mt-0.5">Profile synced & spoken automatically via Web Speech synthesis</p>
+              </div>
+              <button type="button" onclick="speakFarmerLoginSummary()" class="px-4 py-2 rounded-xl bg-white text-[#0369a1] hover:bg-cyan-50 text-xs font-extrabold shadow-sm transition-colors">
+                🔊 Speak My Status Aloud
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div class="bg-white/15 rounded-2xl p-4 border border-white/15">
+                <span class="text-[11px] text-cyan-100 font-semibold">Land Size</span>
+                <p id="summaryLandSize" class="text-xl font-extrabold mt-1 tabular-nums">4.5 Acres</p>
+              </div>
+              <div class="bg-white/15 rounded-2xl p-4 border border-white/15">
+                <span class="text-[11px] text-cyan-100 font-semibold">Tank Level</span>
+                <p id="summaryTankLevel" class="text-xl font-extrabold mt-1 tabular-nums">74% (18,500 L)</p>
+              </div>
+              <div class="bg-white/15 rounded-2xl p-4 border border-white/15">
+                <span class="text-[11px] text-cyan-100 font-semibold">Active Crops</span>
+                <p id="summaryActiveCrops" class="text-sm font-extrabold mt-1">Sugarcane, Paddy, Wheat</p>
+              </div>
+              <div class="bg-white/15 rounded-2xl p-4 border border-white/15">
+                <span class="text-[11px] text-cyan-100 font-semibold">Water Survival Days</span>
+                <p id="summarySurvivalDays" class="text-xl font-extrabold mt-1 text-amber-200 tabular-nums">7.8 Days</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- FARMER PROFILE SETUP & CROP SURVIVAL COUNTDOWN -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Profile Editor -->
+            <form onsubmit="saveFarmerProfile(event)" class="glass-card rounded-3xl p-6 bg-white/95 border border-white/60 shadow-md space-y-4">
+              <div>
+                <span class="text-xs font-extrabold text-[#0284c7] uppercase tracking-wider">Individual Setup</span>
+                <h3 class="text-lg font-extrabold text-slate-900 mt-0.5">Farmer Profile & Tank Capacity</h3>
+              </div>
+
+              <div>
+                <label class="text-xs font-bold text-slate-600 block mb-1">Farmer Name</label>
+                <input id="profFarmerName" type="text" value="Aravind Kumar" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800" required />
+              </div>
+
+              <div>
+                <label class="text-xs font-bold text-slate-600 block mb-1">Farmer Phone / Node ID</label>
+                <input id="profFarmerPhone" type="text" value="+919597268190" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800" required />
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="text-xs font-bold text-slate-600 block mb-1">Land Size</label>
+                  <input id="profLandSize" type="number" step="0.1" min="0.1" value="4.5" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 tabular-nums" required />
+                </div>
+                <div>
+                  <label class="text-xs font-bold text-slate-600 block mb-1">Unit</label>
+                  <select id="profLandUnit" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800">
+                    <option value="acres">Acres</option>
+                    <option value="hectares">Hectares</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="text-xs font-bold text-slate-600 block mb-1">Total Water Avail (L)</label>
+                  <input id="profWaterAvail" type="number" step="100" min="0" value="18500" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 tabular-nums" required />
+                </div>
+                <div>
+                  <label class="text-xs font-bold text-slate-600 block mb-1">Water Tank Size (L)</label>
+                  <input id="profTankSize" type="number" step="500" min="500" value="25000" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 tabular-nums" required />
+                </div>
+              </div>
+
+              <button type="submit" class="w-full py-3 rounded-xl bg-[#0284c7] hover:bg-sky-700 text-white font-extrabold text-xs shadow transition-colors">
+                Save Profile & Sync to Firebase
+              </button>
+              <p id="profileSaveNote" class="text-[11px] font-semibold text-emerald-700 hidden">✓ Farmer profile saved and countdown recalculated.</p>
+            </form>
+
+            <!-- CROP SURVIVAL COUNTDOWN CALCULATOR -->
+            <div class="lg:col-span-2 glass-card rounded-3xl p-6 bg-white/95 border border-white/60 shadow-md space-y-5">
+              <div class="flex flex-wrap justify-between items-start gap-3">
+                <div>
+                  <span class="text-xs font-extrabold text-amber-600 uppercase tracking-wider">Crop Survival Countdown</span>
+                  <h3 class="text-lg font-extrabold text-slate-900 mt-0.5">Days Remaining Until Crop Stress & Recovery Timeline</h3>
+                </div>
+                <div class="text-right">
+                  <span class="text-[11px] font-bold text-slate-500 uppercase block">Exact Countdown</span>
+                  <span id="countdownExactDays" class="text-3xl font-extrabold text-[#0284c7] tabular-nums">7.8 Days</span>
+                </div>
+              </div>
+
+              <!-- Factor Breakdown -->
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+                <div class="p-3 rounded-xl bg-slate-100 border border-slate-200">
+                  <span class="text-slate-500 block">Soil Moisture</span>
+                  <strong id="cdSoilMoist" class="text-slate-900 tabular-nums">45%</strong>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-100 border border-slate-200">
+                  <span class="text-slate-500 block">Tank Volume</span>
+                  <strong id="cdTankVol" class="text-slate-900 tabular-nums">18,500 L</strong>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-100 border border-slate-200">
+                  <span class="text-slate-500 block">Temperature</span>
+                  <strong id="cdTemp" class="text-slate-900 tabular-nums">29.2 °C</strong>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-100 border border-slate-200">
+                  <span class="text-slate-500 block">Salinity</span>
+                  <strong id="cdSalinity" class="text-slate-900 tabular-nums">0.50 dS/m</strong>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-100 border border-slate-200">
+                  <span class="text-slate-500 block">El Niño Risk</span>
+                  <strong id="cdRiskTier" class="text-emerald-700">Normal</strong>
+                </div>
+              </div>
+
+              <!-- Recommended Survival Methods (Interactive Boosters) -->
+              <div class="space-y-2">
+                <p class="text-xs font-extrabold text-slate-600 uppercase">Apply Survival Methods to Extend Crop Countdown:</p>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <label class="flex items-center gap-2.5 p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 cursor-pointer font-semibold text-slate-800">
+                    <input type="checkbox" id="chkMulching" onchange="recalculateSurvivalCountdown()" checked class="rounded" />
+                    <span>🌿 Organic Mulching (+1.8d)</span>
+                  </label>
+                  <label class="flex items-center gap-2.5 p-3 rounded-xl bg-sky-50/80 border border-sky-200 cursor-pointer font-semibold text-slate-800">
+                    <input type="checkbox" id="chkDripSched" onchange="recalculateSurvivalCountdown()" checked class="rounded" />
+                    <span>💧 Night Drip Scheduling (+2.4d)</span>
+                  </label>
+                  <label class="flex items-center gap-2.5 p-3 rounded-xl bg-amber-50/80 border border-amber-200 cursor-pointer font-semibold text-slate-800">
+                    <input type="checkbox" id="chkShadeNets" onchange="recalculateSurvivalCountdown()" class="rounded" />
+                    <span>⛱️ 50% Shade Nets (+1.2d)</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Phase-by-Phase Recovery Timeline -->
+              <div class="space-y-2">
+                <p class="text-xs font-extrabold text-slate-600 uppercase">Phase-by-Phase Recovery Timeline</p>
+                <div id="recoveryTimelineGrid" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MULTI-FARMER WATER NETWORK DEMO & ARBITRATION CHECK -->
+          <div class="glass-card rounded-3xl p-6 bg-white/95 border border-white/60 shadow-md space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <span class="text-xs font-extrabold text-indigo-700 uppercase tracking-wider">Multi-Farmer Water Network · Firebase RTDB</span>
+                <h3 class="text-lg font-extrabold text-slate-900 mt-0.5">Community Deficit &amp; Surplus Arbitration Pool</h3>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="btnSeedDemoFarmer" onclick="seedDemoMultiFarmerNetwork()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition-colors">
+                  🌱 Demo Multi-Farmer Network
+                </button>
+                <button type="button" id="btnRunArbitrationFarmer" onclick="runWaterArbitrationAgent('farmer_dashboard_check')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm transition-colors">
+                  ⚖️ Run Multi-Farmer Water Check
+                </button>
+              </div>
+            </div>
+
+            <p id="farmerDemoSeedStatus" class="text-xs font-semibold text-slate-600">
+              Click <strong>Demo Multi-Farmer Network</strong> to populate 3 sample farmers in Firebase (Farmer Ramiz - Deficit, Farmer Murugan - Surplus Tank 85%, Farmer Kavitha - Surplus Borewell 75%), then click <strong>Run Multi-Farmer Water Check</strong>.
+            </p>
+
+            <div id="farmerDemoNetworkList" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs"></div>
+
+            <div id="farmerArbitrationTraceBox" class="hidden space-y-3">
+              <div id="farmerArbitrationFarmerReport"></div>
+              <details class="rounded-2xl bg-slate-950 text-white border border-slate-800 overflow-hidden">
+                <summary class="cursor-pointer select-none px-4 py-3 text-xs font-extrabold text-indigo-300 uppercase tracking-wider flex justify-between items-center gap-2 hover:bg-slate-900 transition-colors">
+                  <span>🔧 View Technical Agent Details (Firebase + Telegram)</span>
+                  <span id="farmerArbitrationStatus" class="text-[11px] font-bold text-cyan-200">Ready</span>
+                </summary>
+                <div class="p-4 pt-3 space-y-2.5 text-xs border-t border-white/10">
+                  <div id="farmerArbitrationSteps" class="space-y-1.5"></div>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <!-- LIVE TELEMETRY BAR (EXISTING PRESERVED) -->
+          <div class="glass-card rounded-3xl p-6 bg-white/90 border border-white/60 shadow-md space-y-4">
+            <div class="flex justify-between items-center">
+              <h3 id="telemetryTitle" class="text-xs font-extrabold text-slate-500 uppercase tracking-wider">Live Agricultural Telemetry</h3>
+              <span id="appModeBadge" class="text-xs font-bold text-[#0284c7]">MODE: AGRICULTURE</span>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 tabular-nums">
+              <div class="bg-slate-100/90 p-3.5 rounded-2xl border border-slate-200/70">
+                <span id="lblTemp" class="text-xs text-slate-500 font-semibold">🌡️ Temp</span>
+                <p id="tempVal" class="text-lg font-bold text-slate-800 mt-1">29.2 °C</p>
+              </div>
+              <div class="bg-slate-100/90 p-3.5 rounded-2xl border border-slate-200/70">
+                <span id="lblHumidity" class="text-xs text-slate-500 font-semibold">💧 Air Humidity</span>
+                <p id="humidityVal" class="text-lg font-bold text-slate-800 mt-1">62 %</p>
+              </div>
+              <div class="bg-slate-100/90 p-3.5 rounded-2xl border border-slate-200/70">
+                <span id="metric2Label" class="text-xs text-slate-500 font-semibold">🌱 Soil Moisture</span>
+                <p id="metric2Val" class="text-lg font-bold text-slate-800 mt-1">45 %</p>
+              </div>
+              <div class="bg-slate-100/90 p-3.5 rounded-2xl border border-slate-200/70">
+                <span id="tdsLabel" class="text-xs text-slate-500 font-semibold">🧂 Water TDS</span>
+                <p id="tdsVal" class="text-lg font-bold text-slate-800 mt-1">320 PPM</p>
+              </div>
+              <div class="bg-slate-100/90 p-3.5 rounded-2xl border border-slate-200/70">
+                <span id="lblSalinity" class="text-xs text-slate-500 font-semibold">🌊 Salinity Level</span>
+                <p id="salinityVal" class="text-lg font-bold text-slate-800 mt-1">0.5 dS/m</p>
+                <span id="salinityBadge" class="text-[10px] font-extrabold text-emerald-600 block mt-0.5">SAFE / FRESH</span>
+              </div>
+              <div class="bg-slate-100/90 p-3.5 rounded-2xl border border-slate-200/70">
+                <span id="metric4Label" class="text-xs text-slate-500 font-semibold">🌧️ Rainfall</span>
+                <p id="metric4Val" class="text-lg font-bold text-slate-800 mt-1">0 mm/hr</p>
+              </div>
+              <div class="bg-slate-100/90 p-3.5 rounded-2xl border border-slate-200/70 col-span-2 sm:col-span-1">
+                <span id="usageLabel" class="text-xs text-slate-500 font-semibold">🚰 Water Flow</span>
+                <p id="usageVal" class="text-lg font-bold text-slate-800 mt-1">180 L/hr</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- CROP WATER ALLOCATION & REQUIREMENT MONITOR -->
+          <div id="cropRequirementPanel" class="glass-card rounded-3xl p-6 bg-white/90 border border-white/60 shadow-md space-y-5">
+            <div class="flex flex-wrap justify-between items-center border-b border-slate-200 pb-3 gap-2">
+              <div>
+                <span id="cropMonitorSub" class="text-xs font-extrabold text-[#0284c7] uppercase tracking-wider">Precision Crop Hydration Monitor</span>
+                <h3 id="cropMonitorTitle" class="text-lg font-extrabold text-slate-800 mt-0.5">🌾 Plant Water Requirements & Deficit Analytics</h3>
+              </div>
+              <span id="cropMonitorBadge" class="text-xs font-bold text-emerald-700">Soil Evapotranspiration Active</span>
+            </div>
+            <div id="cropCardsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-5"></div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- PAGE 3: CLIMATE MONITOR                                         -->
+        <!-- =============================================================== -->
+        <section id="pageClimate" class="app-page hidden space-y-6">
+          <!-- EL NINO IMPACT INTELLIGENCE (4 COLOR-CODED TIERS) -->
+          <div class="glass-card rounded-3xl p-6 bg-white/95 border border-white/60 shadow-md space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <span class="text-xs font-extrabold text-[#0284c7] uppercase tracking-wider">El Niño Impact Intelligence</span>
+                <h2 class="text-xl font-extrabold text-slate-900">4-Tier Field Drought & Flood Risk Classification</h2>
+              </div>
+              <div class="flex flex-wrap items-center gap-3">
+                <span id="climateActiveTierText" class="text-xs font-extrabold text-emerald-700">Active Tier: Normal</span>
+                <button type="button" onclick="runClimateWarningAgent()" id="btnRunClimateAgent" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-sm transition-colors">
+                  🛰️ Run Climate & Rainfall Agent
+                </button>
+              </div>
+            </div>
+
+            <div id="climateAgentTraceBox" class="hidden space-y-3">
+              <div id="climateFarmerReport"></div>
+              <details class="rounded-2xl bg-slate-900 text-white border border-slate-800 overflow-hidden">
+                <summary class="cursor-pointer select-none px-4 py-3 text-xs font-extrabold text-cyan-200 uppercase tracking-wider flex justify-between items-center gap-2 hover:bg-slate-800/80 transition-colors">
+                  <span>🔧 View Technical Agent Details (Climate &amp; Search Trace)</span>
+                  <span id="climateAgentStatus" class="text-[11px] font-bold text-amber-300">Ready</span>
+                </summary>
+                <div class="p-4 pt-3 space-y-2.5 text-xs border-t border-white/10">
+                  <div id="climateAgentSteps" class="space-y-1.5"></div>
+                  <div id="climateAgentSources" class="flex flex-wrap gap-1.5 pt-1"></div>
+                </div>
+              </details>
+            </div>
+
+            <div id="climateTierCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div data-tier="normal" class="tier-card p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50 space-y-1">
+                <div class="flex justify-between items-center">
+                  <span class="text-sm font-extrabold text-emerald-900">🟢 Normal</span>
+                  <span class="text-[11px] font-bold text-emerald-700">Stress 0–39</span>
+                </div>
+                <p class="text-xs text-emerald-800">Balanced temperature, safe salinity ≤ 1.50 dS/m, nominal Cauvery inflow.</p>
+              </div>
+
+              <div data-tier="moderate" class="tier-card p-4 rounded-2xl border border-amber-200 bg-amber-50/70 opacity-75 space-y-1">
+                <div class="flex justify-between items-center">
+                  <span class="text-sm font-extrabold text-amber-900">🟡 Moderate Risk</span>
+                  <span class="text-[11px] font-bold text-amber-700">Stress 40–64</span>
+                </div>
+                <p class="text-xs text-amber-800">Rising heat or irregular rain; activate night drip & mulching.</p>
+              </div>
+
+              <div data-tier="high" class="tier-card p-4 rounded-2xl border border-orange-200 bg-orange-50/70 opacity-75 space-y-1">
+                <div class="flex justify-between items-center">
+                  <span class="text-sm font-extrabold text-orange-900">🟠 High Risk</span>
+                  <span class="text-[11px] font-bold text-orange-700">Stress 65–79</span>
+                </div>
+                <p class="text-xs text-orange-800">Overheat or heavy storm surge; shift quotas or open field drains.</p>
+              </div>
+
+              <div data-tier="severe" class="tier-card p-4 rounded-2xl border border-red-200 bg-red-50/70 opacity-75 space-y-1">
+                <div class="flex justify-between items-center">
+                  <span class="text-sm font-extrabold text-red-900">🔴 Severe Risk</span>
+                  <span class="text-[11px] font-bold text-red-700">Stress 80+ / Flood</span>
+                </div>
+                <p class="text-xs text-red-800">Super El Niño drought, >1.50 dS/m salinity lock, or tank overflow flood.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- CARTOON WEATHER VISUALIZER + DEMO TOGGLES -->
+          <div class="glass-card rounded-3xl p-6 bg-white/95 border border-white/60 shadow-lg space-y-5">
+            <div class="flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <span class="text-xs font-extrabold text-[#0284c7] uppercase tracking-wider">Interactive Field Visualizer</span>
+                <h3 class="text-xl font-extrabold text-slate-900">Animated Cartoon Weather & Tank State</h3>
+              </div>
+
+              <!-- DEMO TOGGLE BUTTONS -->
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="btnSimOverheat" onclick="setWeatherDemoState('overheat')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-orange-100 text-orange-900 hover:bg-orange-500 hover:text-white border border-orange-300 transition-colors">
+                  ☀️ Simulate Overheat
+                </button>
+                <button type="button" id="btnSimOverrain" onclick="setWeatherDemoState('overrain')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-indigo-100 text-indigo-900 hover:bg-indigo-600 hover:text-white border border-indigo-300 transition-colors">
+                  ⛈️ Simulate Over-Rainfall
+                </button>
+                <button type="button" id="btnSimBalanced" onclick="setWeatherDemoState('balanced')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white hover:bg-emerald-700 border border-emerald-700 transition-colors">
+                  🌤️ Normal Weather
+                </button>
+              </div>
+            </div>
+
+            <!-- ANIMATED SVG CARTOON SCENE -->
+            <div class="rounded-2xl overflow-hidden border border-slate-200 shadow-inner bg-sky-100">
+              <svg id="cartoonWeatherSvg" viewBox="0 0 800 320" class="w-full h-64 md:h-80 block" role="img" aria-label="Animated cartoon farm weather visualizer">
+                <defs>
+                  <linearGradient id="skyBalanced" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#38bdf8" />
+                    <stop offset="100%" stop-color="#e0f2fe" />
+                  </linearGradient>
+                  <linearGradient id="skyOverheat" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#ea580c" />
+                    <stop offset="55%" stop-color="#fdba74" />
+                    <stop offset="100%" stop-color="#fef3c7" />
+                  </linearGradient>
+                  <linearGradient id="skyStorm" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#1e293b" />
+                    <stop offset="65%" stop-color="#475569" />
+                    <stop offset="100%" stop-color="#94a3b8" />
+                  </linearGradient>
+                </defs>
+
+                <!-- Dynamic Sky Background -->
+                <rect id="svgSkyRect" x="0" y="0" width="800" height="230" fill="url(#skyBalanced)" />
+
+                <!-- BALANCED STATE GROUP -->
+                <g id="svgSceneBalanced">
+                  <!-- Steady Warm Sun -->
+                  <circle cx="115" cy="70" r="34" fill="#fde047" />
+                  <circle cx="115" cy="70" r="46" fill="#fde047" opacity="0.25" />
+                  <!-- Soft White Cloud -->
+                  <g class="anim-cloud" fill="#ffffff" opacity="0.9">
+                    <ellipse cx="320" cy="68" rx="45" ry="20" />
+                    <ellipse cx="355" cy="60" rx="32" ry="24" />
+                    <ellipse cx="290" cy="72" rx="28" ry="16" />
+                  </g>
+                  <!-- Lush Soil -->
+                  <rect x="0" y="220" width="800" height="100" fill="#15803d" />
+                  <rect x="0" y="242" width="800" height="78" fill="#78350f" />
+                  <!-- Happy Green Swaying Crops -->
+                  <g class="anim-sway">
+                    <path d="M180 230 Q170 175 190 140 Q205 180 195 230 Z" fill="#22c55e" />
+                    <path d="M210 230 Q225 170 245 148 Q235 190 225 230 Z" fill="#16a34a" />
+                    <circle cx="205" cy="182" r="14" fill="#86efac" stroke="#14532d" stroke-width="2" />
+                    <circle cx="200" cy="179" r="2" fill="#14532d" />
+                    <circle cx="210" cy="179" r="2" fill="#14532d" />
+                    <path d="M200 185 Q205 190 210 185" fill="none" stroke="#14532d" stroke-width="2" stroke-linecap="round" />
+                  </g>
+                  <g class="anim-sway">
+                    <path d="M350 230 Q340 168 360 132 Q378 175 368 230 Z" fill="#22c55e" />
+                    <path d="M380 230 Q395 168 415 142 Q405 185 395 230 Z" fill="#16a34a" />
+                    <circle cx="375" cy="178" r="14" fill="#86efac" stroke="#14532d" stroke-width="2" />
+                    <circle cx="370" cy="175" r="2" fill="#14532d" />
+                    <circle cx="380" cy="175" r="2" fill="#14532d" />
+                    <path d="M370 181 Q375 186 380 181" fill="none" stroke="#14532d" stroke-width="2" stroke-linecap="round" />
+                  </g>
+                  <!-- Healthy Water Tank -->
+                  <rect x="610" y="105" width="110" height="125" rx="12" fill="#e2e8f0" stroke="#334155" stroke-width="4" />
+                  <rect x="616" y="138" width="98" height="86" rx="6" fill="#0284c7" />
+                  <text x="665" y="188" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="800">78%</text>
+                  <text x="665" y="95" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="800">FARM TANK</text>
+                </g>
+
+                <!-- OVERHEAT / DROUGHT STATE GROUP -->
+                <g id="svgSceneOverheat" class="hidden">
+                  <!-- Blazing Animated Sun -->
+                  <g class="anim-sun">
+                    <circle cx="130" cy="72" r="38" fill="#facc15" stroke="#ef4444" stroke-width="4" />
+                    <line x1="130" y1="14" x2="130" y2="28" stroke="#fef08a" stroke-width="5" stroke-linecap="round" />
+                    <line x1="130" y1="116" x2="130" y2="130" stroke="#fef08a" stroke-width="5" stroke-linecap="round" />
+                    <line x1="72" y1="72" x2="86" y2="72" stroke="#fef08a" stroke-width="5" stroke-linecap="round" />
+                    <line x1="174" y1="72" x2="188" y2="72" stroke="#fef08a" stroke-width="5" stroke-linecap="round" />
+                    <line x1="89" y1="31" x2="99" y2="41" stroke="#fef08a" stroke-width="5" stroke-linecap="round" />
+                    <line x1="161" y1="103" x2="171" y2="113" stroke="#fef08a" stroke-width="5" stroke-linecap="round" />
+                    <line x1="171" y1="31" x2="161" y2="41" stroke="#fef08a" stroke-width="5" stroke-linecap="round" />
+                    <line x1="99" y1="103" x2="89" y2="113" stroke="#fef08a" stroke-width="5" stroke-linecap="round" />
+                  </g>
+                  <!-- Heatwave Shimmer Lines -->
+                  <path class="anim-heat" d="M230 100 Q255 85 280 100 T330 100" fill="none" stroke="#fef08a" stroke-width="3" stroke-linecap="round" />
+                  <path class="anim-heat" d="M400 85 Q425 70 450 85 T500 85" fill="none" stroke="#fef08a" stroke-width="3" stroke-linecap="round" />
+                  <!-- Dry Cracked Soil -->
+                  <rect x="0" y="220" width="800" height="100" fill="#b45309" />
+                  <path d="M40 235 L75 260 L55 295 M160 230 L185 265 L220 280 M310 238 L290 272 L325 300 M480 232 L510 265 L490 298" stroke="#451a03" stroke-width="3" fill="none" />
+                  <!-- Sweating Cartoon Farmer + Drooping Crop -->
+                  <g>
+                    <!-- Cartoon Farmer -->
+                    <ellipse cx="265" cy="146" rx="34" ry="10" fill="#ca8a04" />
+                    <path d="M245 144 Q265 120 285 144 Z" fill="#eab308" />
+                    <circle cx="265" cy="166" r="18" fill="#fed7aa" stroke="#7c2d12" stroke-width="2" />
+                    <circle cx="259" cy="163" r="2.2" fill="#7c2d12" />
+                    <circle cx="271" cy="163" r="2.2" fill="#7c2d12" />
+                    <path d="M259 175 Q265 170 271 175" fill="none" stroke="#7c2d12" stroke-width="2" stroke-linecap="round" />
+                    <rect x="249" y="184" width="32" height="38" rx="8" fill="#0284c7" />
+                    <!-- Animated Sweat Drops -->
+                    <path class="anim-sweat" d="M287 156 Q292 165 287 169 Q282 165 287 156 Z" fill="#38bdf8" />
+                    <path class="anim-sweat" d="M242 162 Q247 171 242 175 Q237 171 242 162 Z" fill="#38bdf8" />
+                    <!-- Wilting Sweating Crop -->
+                    <path d="M395 225 Q400 185 430 182" fill="none" stroke="#65a30d" stroke-width="6" stroke-linecap="round" />
+                    <ellipse cx="435" cy="186" rx="14" ry="7" fill="#a3e635" transform="rotate(20 435 186)" />
+                    <circle cx="395" cy="190" r="13" fill="#fde047" stroke="#713f12" stroke-width="2" />
+                    <path d="M390 194 Q395 189 400 194" fill="none" stroke="#713f12" stroke-width="2" />
+                    <path class="anim-sweat" d="M412 180 Q416 188 412 192 Q408 188 412 180 Z" fill="#38bdf8" />
+                  </g>
+                  <!-- Low Red Tank Meter -->
+                  <rect x="610" y="105" width="110" height="125" rx="12" fill="#fee2e2" stroke="#7f1d1d" stroke-width="4" />
+                  <rect x="616" y="196" width="98" height="28" rx="4" fill="#dc2626" />
+                  <text x="665" y="175" text-anchor="middle" fill="#991b1b" font-size="18" font-weight="800">22% LOW</text>
+                  <text x="665" y="95" text-anchor="middle" fill="#7f1d1d" font-size="12" font-weight="800">CRITICAL TANK</text>
+                </g>
+
+                <!-- OVER-RAINFALL / FLOOD STATE GROUP -->
+                <g id="svgSceneOverrain" class="hidden">
+                  <!-- Dark Storm Clouds -->
+                  <g class="anim-cloud" fill="#334155">
+                    <ellipse cx="170" cy="65" rx="75" ry="30" />
+                    <ellipse cx="220" cy="55" rx="55" ry="34" />
+                    <ellipse cx="120" cy="70" rx="45" ry="24" />
+                    <ellipse cx="460" cy="68" rx="80" ry="30" />
+                    <ellipse cx="515" cy="56" rx="55" ry="34" />
+                    <ellipse cx="410" cy="74" rx="45" ry="24" />
+                  </g>
+                  <!-- Lightning Bolt -->
+                  <polygon points="345,75 328,112 343,112 332,144 362,104 346,104" fill="#fde047" />
+                  <!-- Falling Rain Streaks -->
+                  <g stroke="#bae6fd" stroke-width="3" stroke-linecap="round">
+                    <line class="anim-rain-1" x1="110" y1="95" x2="100" y2="122" />
+                    <line class="anim-rain-2" x1="170" y1="100" x2="160" y2="127" />
+                    <line class="anim-rain-3" x1="230" y1="92" x2="220" y2="119" />
+                    <line class="anim-rain-1" x1="290" y1="98" x2="280" y2="125" />
+                    <line class="anim-rain-2" x1="410" y1="96" x2="400" y2="123" />
+                    <line class="anim-rain-3" x1="470" y1="102" x2="460" y2="129" />
+                    <line class="anim-rain-1" x1="530" y1="94" x2="520" y2="121" />
+                    <line class="anim-rain-2" x1="600" y1="98" x2="590" y2="125" />
+                  </g>
+                  <!-- Flooded Soil -->
+                  <rect x="0" y="232" width="800" height="88" fill="#1e3a8a" />
+                  <rect x="0" y="218" width="800" height="22" fill="#0284c7" opacity="0.85" />
+                  <path class="anim-overflow" d="M20 226 Q60 218 100 226 T180 226 T260 226 T340 226 T420 226 T500 226" fill="none" stroke="#bae6fd" stroke-width="3" />
+                  <!-- Overflowing Water Tank -->
+                  <rect x="610" y="105" width="110" height="125" rx="12" fill="#e0f2fe" stroke="#0f172a" stroke-width="4" />
+                  <rect x="614" y="109" width="102" height="117" rx="8" fill="#0284c7" />
+                  <!-- Overflowing Spill Streams -->
+                  <path class="anim-overflow" d="M608 108 Q592 125 595 220" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" />
+                  <path class="anim-overflow" d="M722 108 Q738 125 735 220" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" />
+                  <text x="665" y="172" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="800">100% FULL</text>
+                  <!-- Drainage Alert Sign -->
+                  <rect x="190" y="155" width="230" height="44" rx="10" fill="#dc2626" stroke="#ffffff" stroke-width="2.5" />
+                  <text x="305" y="182" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="800">⚠️ DRAINAGE ALERT: OPEN GATES</text>
+                </g>
+              </svg>
+            </div>
+
+            <div id="cartoonStatusCaption" class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900">
+              🌤️ Balanced Weather State: Steady sunlight, healthy green crops, and 78% storage tank capacity.
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- PAGE 4: SOIL HEALTH                                             -->
+        <!-- =============================================================== -->
+        <section id="pageSoil" class="app-page hidden space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-5 tabular-nums">
+            <div class="glass-card rounded-2xl p-5 bg-white/95 border border-white/60 shadow-md">
+              <span class="text-xs font-bold text-slate-500 uppercase">Soil Moisture</span>
+              <p id="soilPageMoisture" class="text-3xl font-extrabold text-[#0284c7] mt-1">45%</p>
+              <p class="text-xs text-slate-500 mt-2">Target optimal window: 40%–65%</p>
+            </div>
+
+            <div class="glass-card rounded-2xl p-5 bg-white/95 border border-white/60 shadow-md">
+              <span class="text-xs font-bold text-slate-500 uppercase">Salinity (EC) Gate</span>
+              <p id="soilPageSalinity" class="text-3xl font-extrabold text-emerald-600 mt-1">0.50 dS/m</p>
+              <p id="soilPageLockBadge" class="text-xs font-extrabold text-emerald-700 mt-2">✓ SAFE (≤ 1.50 dS/m)</p>
+            </div>
+
+            <div class="glass-card rounded-2xl p-5 bg-white/95 border border-white/60 shadow-md">
+              <span class="text-xs font-bold text-slate-500 uppercase">Water TDS</span>
+              <p id="soilPageTds" class="text-3xl font-extrabold text-slate-800 mt-1">320 PPM</p>
+              <p class="text-xs text-slate-500 mt-2">Fresh irrigation grade &lt; 600 PPM</p>
+            </div>
+
+            <div class="glass-card rounded-2xl p-5 bg-white/95 border border-white/60 shadow-md">
+              <span class="text-xs font-bold text-slate-500 uppercase">Soil pH & Condition</span>
+              <p id="soilPagePh" class="text-3xl font-extrabold text-slate-800 mt-1">6.8 pH</p>
+              <p id="soilPageCondition" class="text-xs font-bold text-emerald-700 mt-2">Loamy · Neutral Optimal</p>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-3xl p-6 bg-white/95 border border-white/60 shadow-md space-y-4">
+            <div>
+              <span class="text-xs font-extrabold text-[#0284c7] uppercase">Strict Salinity Policy & Agronomy</span>
+              <h3 class="text-lg font-extrabold text-slate-900">Crop-Specific Soil Recommendations</h3>
+            </div>
+            <div id="soilRecommendationsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs"></div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- PAGE 5: WATER MANAGEMENT                                        -->
+        <!-- =============================================================== -->
+        <section id="pageWater" class="app-page hidden space-y-6">
+          <!-- FARMER WATER ACCOUNTABILITY PANEL -->
+          <div class="glass-card rounded-3xl p-6 bg-white/95 border border-white/60 shadow-md space-y-5">
+            <div class="flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <span class="text-xs font-extrabold text-[#0284c7] uppercase tracking-wider">Farmer Water Accountability</span>
+                <h2 class="text-xl font-extrabold text-slate-900">Usage, Savings & Reserve Balance</h2>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="logUsageInput" type="number" min="50" step="50" value="250" class="w-24 px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold tabular-nums" />
+                <button type="button" onclick="logWaterUsage()" class="px-3.5 py-2 rounded-xl bg-[#0284c7] hover:bg-sky-700 text-white text-xs font-extrabold transition-colors">
+                  + Log Used (L)
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-4 tabular-nums">
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <span class="text-xs font-bold text-slate-500">Today Water Used</span>
+                <p id="wmTodayUsed" class="text-2xl font-extrabold text-slate-900 mt-1">1,450 L</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <span class="text-xs font-bold text-slate-500">Weekly Usage</span>
+                <p id="wmWeeklyUsed" class="text-2xl font-extrabold text-slate-900 mt-1">9,800 L</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <span class="text-xs font-bold text-slate-500">Monthly Consumption</span>
+                <p id="wmMonthlyUsed" class="text-2xl font-extrabold text-slate-900 mt-1">39,400 L</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+                <span class="text-xs font-bold text-emerald-700">Water Saved</span>
+                <p id="wmWaterSaved" class="text-2xl font-extrabold text-emerald-700 mt-1">3,200 L</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200">
+                <span class="text-xs font-bold text-[#0284c7]">Estimated Remaining</span>
+                <p id="wmRemaining" class="text-2xl font-extrabold text-[#0284c7] mt-1">18,500 L</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- SMART WATER RESERVE & AI WATER BUDGET -->
+          <div class="glass-card rounded-3xl p-6 bg-white/95 border border-white/60 shadow-md space-y-5">
+            <div class="flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <span class="text-xs font-extrabold text-emerald-700 uppercase tracking-wider">Smart Water Reserve & AI Water Budget</span>
+                <h3 class="text-lg font-extrabold text-slate-900">Rainwater Capture, Groundwater Recharge & Daily Ration</h3>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <label class="font-bold text-slate-600">Catchment (m²):</label>
+                <input id="wmCatchmentArea" type="number" value="250" min="20" step="10" onchange="renderWaterManagement()" class="w-20 px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 font-bold tabular-nums" />
+                <button type="button" onclick="runWaterBudgetAgent()" id="btnRunWaterBudgetAgent" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition-colors">
+                  🤖 Run AI Water Budget Agent
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 tabular-nums">
+              <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200">
+                <span class="text-xs font-bold text-sky-800">Rainwater Harvested</span>
+                <p id="wmRainHarvested" class="text-2xl font-extrabold text-sky-950 mt-1">2,150 L</p>
+                <span class="text-[11px] text-sky-700">Post-rainfall sump gain</span>
+              </div>
+              <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+                <span class="text-xs font-bold text-emerald-800">Groundwater Recharge</span>
+                <p id="wmGwRecharge" class="text-2xl font-extrabold text-emerald-950 mt-1">+680 L/day</p>
+                <span class="text-[11px] text-emerald-700">Percolation pit inflow</span>
+              </div>
+              <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200">
+                <span class="text-xs font-bold text-amber-800">Days Until Next Rain</span>
+                <p id="wmDaysNextRain" class="text-2xl font-extrabold text-amber-950 mt-1">4 Days</p>
+                <span class="text-[11px] text-amber-700">ENSO forecast horizon</span>
+              </div>
+              <div class="p-4 rounded-2xl bg-[#0284c7] text-white">
+                <span class="text-xs font-bold text-cyan-100">Daily Liters Allowed</span>
+                <p id="wmDailyAllowed" class="text-2xl font-extrabold mt-1">1,950 L/day</p>
+                <span class="text-[11px] text-cyan-100">AI safe irrigation cap</span>
+              </div>
+              <div class="p-4 rounded-2xl bg-slate-900 text-white">
+                <span class="text-xs font-bold text-slate-300">Store in Reserve</span>
+                <p id="wmStoreReserve" class="text-2xl font-extrabold text-amber-300 mt-1">7,400 L</p>
+                <span class="text-[11px] text-slate-300">40% drought buffer</span>
+              </div>
+            </div>
+
+            <div id="waterBudgetAgentBox" class="hidden space-y-3">
+              <div id="waterBudgetFarmerReport"></div>
+              <details class="rounded-2xl bg-slate-900 text-white border border-slate-800 overflow-hidden">
+                <summary class="cursor-pointer select-none px-4 py-3 text-xs font-extrabold text-emerald-300 uppercase tracking-wider flex justify-between items-center gap-2 hover:bg-slate-800/80 transition-colors">
+                  <span>🔧 View Technical Agent Details (Firebase Budget Sync)</span>
+                  <span id="waterBudgetAgentStatus" class="text-[11px] font-bold text-cyan-200">Ready</span>
+                </summary>
+                <div class="p-4 pt-3 space-y-2.5 text-xs border-t border-white/10">
+                  <div id="waterBudgetAgentSteps" class="space-y-1.5"></div>
+                  <div id="waterBudgetAgentSources" class="flex flex-wrap gap-1.5 pt-1"></div>
+                </div>
+              </details>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- PAGE 6: SMART IRRIGATION (PUMPS, VALVES, SHARING, GEMINI AGENT) -->
+        <!-- =============================================================== -->
+        <section id="pageIrrigation" class="app-page hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- AUTOMATED PUMP & VALVE CONTROLS -->
+            <div class="glass-card rounded-3xl p-6 bg-white/95 border border-white/60 shadow-md space-y-4">
+              <div class="flex justify-between items-center">
+                <div>
+                  <span class="text-xs font-extrabold text-[#0284c7] uppercase">Hardware Telemetry & Firebase Sync</span>
+                  <h3 class="text-lg font-extrabold text-slate-900">Automated Pump & Valve Controls</h3>
+                </div>
+                <span id="valveSyncStatus" class="text-xs font-bold text-emerald-700">RTDB Ready</span>
+              </div>
+              <div id="valveControlsList" class="space-y-2.5 text-xs"></div>
+            </div>
+
+            <!-- DRIP SCHEDULING -->
+            <div class="glass-card rounded-3xl p-6 bg-white/95 border border-white/60 shadow-md space-y-4">
+              <div>
+                <span class="text-xs font-extrabold text-emerald-700 uppercase">Precision Micro-Drip</span>
+                <h3 class="text-lg font-extrabold text-slate-900">Automated Drip Scheduling</h3>
+              </div>
+              <div class="grid grid-cols-2 gap-3 text-xs">
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                  <label class="font-bold text-slate-600 block">Morning Cycle</label>
+                  <input id="dripMorning" type="text" value="05:30 AM – 06:45 AM" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold" />
+                </div>
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                  <label class="font-bold text-slate-600 block">Evening Cycle</label>
+                  <input id="dripEvening" type="text" value="06:00 PM – 06:45 PM" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold" />
+                </div>
+              </div>
+              <div class="flex items-center justify-between p-3.5 rounded-xl bg-sky-50 border border-sky-200 text-xs">
+                <span class="font-bold text-sky-900">Auto-Cutoff when Soil Moisture ≥ 60% & Salinity ≤ 1.50 dS/m</span>
+                <button type="button" onclick="saveDripSchedule()" class="px-3 py-1.5 rounded-lg bg-[#0284c7] text-white font-extrabold">Save Schedule</button>
+              </div>
+              <p id="dripSaveMsg" class="text-xs font-bold text-emerald-700 hidden">✓ Drip schedule updated.</p>
+            </div>
+          </div>
+
+          <!-- AI DECISION ENGINE & SIMULATOR CONTROLS (FARMER REPORT + COLLAPSIBLE TECHNICAL TRACE) -->
+          <section id="aiCropEngineSection" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 glass-card bg-gradient-to-br from-[#0284c7] to-[#0369a1] rounded-3xl p-6 md:p-8 text-white shadow-xl space-y-5">
+              <div class="flex flex-wrap justify-between items-start gap-3">
+                <div>
+                  <span id="decisionContextLabel" class="text-xs font-extrabold text-cyan-200 uppercase tracking-wider">AI Crop & Aquifer Engine</span>
+                  <h2 id="decisionStatusTitle" class="text-2xl font-extrabold text-white mt-1">🟢 OPTIMAL WATER ALLOCATION</h2>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span id="lblLiveOpt" class="text-xs font-bold text-cyan-100">Autonomous Advisor</span>
+                  <button type="button" onclick="runAutonomousAgent('manual')" id="btnRunAgent" class="px-3.5 py-1.5 bg-white text-[#0369a1] hover:bg-cyan-50 rounded-xl text-xs font-extrabold shadow-sm transition-all">
+                    ⚡ Run Agent Audit
+                  </button>
+                  <button type="button" onclick="replayTamilWarning()" id="btnReplayTamil" class="px-3.5 py-1.5 bg-amber-400 text-slate-900 hover:bg-amber-300 rounded-xl text-xs font-extrabold shadow-sm transition-all hidden">
+                    🔊 Tamil Alert
+                  </button>
+                </div>
+              </div>
+
+              <div class="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/20">
+                <div class="flex justify-between items-center gap-2">
+                  <p id="lblTriggerBreakdown" class="text-xs font-bold text-cyan-200 uppercase tracking-wider">Field Summary</p>
+                  <span id="agentRunStatus" class="text-[11px] font-bold text-cyan-100">Ready</span>
+                </div>
+                <p id="decisionReason" class="text-sm font-semibold mt-1 text-white/95">Moderate temperatures and safe soil moisture levels detected across field zones.</p>
+              </div>
+
+              <div class="space-y-2">
+                <p id="lblActions" class="text-xs font-bold text-cyan-200 uppercase tracking-wider">Recommended Actions</p>
+                <ul id="recommendationList" class="space-y-2 text-sm font-medium"></ul>
+              </div>
+
+              <!-- FARMER VIEW BILINGUAL REPORT SLOT -->
+              <div id="cropEngineFarmerReport"></div>
+
+              <!-- COLLAPSIBLE OFFICER / TECHNICAL AGENT DETAILS -->
+              <details id="agentTraceSection" class="bg-slate-950/55 rounded-2xl border border-white/15 overflow-hidden">
+                <summary class="cursor-pointer select-none px-4 py-3 flex justify-between items-center gap-2 hover:bg-slate-950/75 transition-colors">
+                  <span class="text-xs font-extrabold text-cyan-200 uppercase tracking-wider">🔧 View Technical Agent Details</span>
+                  <span id="agentFirebaseSyncBadge" class="text-[11px] font-bold text-cyan-100">RTDB Standby</span>
+                </summary>
+                <div class="p-4 pt-3 space-y-4 border-t border-white/15">
+                  <div class="space-y-2">
+                    <p class="text-[11px] font-bold text-cyan-200/90 uppercase tracking-wider">Step-by-Step Tool Executions</p>
+                    <div id="agentToolTrace" class="space-y-2 text-xs text-white/90">
+                      <div class="p-3 rounded-xl bg-white/5 border border-white/10 text-cyan-100/80">
+                        Click <strong>Run Agent Audit</strong> or trigger <strong>EL NIÑO DROUGHT MODE</strong> to view technical execution steps, salinity gate checks, and database sync status.
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="agentBilingualTrace" class="hidden grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div class="p-3 rounded-xl bg-white/10 border border-white/15">
+                      <p class="text-[10px] font-extrabold text-cyan-200 uppercase">Technical English Summary</p>
+                      <p id="agentReasonEn" class="text-xs text-white/95 mt-1 leading-relaxed"></p>
+                    </div>
+                    <div class="p-3 rounded-xl bg-white/10 border border-white/15 font-['Mukta_Malar']">
+                      <p class="text-[10px] font-extrabold text-amber-200 uppercase">தமிழ் தொழில்நுட்பக் குறிப்பு</p>
+                      <p id="agentReasonTa" class="text-xs text-white/95 mt-1 leading-relaxed"></p>
+                    </div>
+                  </div>
+
+                  <div id="agentSourcesWrap" class="hidden space-y-1.5">
+                    <p class="text-[11px] font-bold text-cyan-200/90 uppercase tracking-wider">🌐 Grounded Weather Sources</p>
+                    <div id="agentWeatherSources" class="flex flex-wrap gap-2"></div>
+                  </div>
+                </div>
+              </details>
+            </div>
+
+            <div class="glass-card rounded-3xl p-6 flex flex-col justify-between bg-white/95 border border-white/60 shadow-md">
+              <div>
+                <span id="lblStressCtrl" class="text-xs font-extrabold text-slate-500 uppercase tracking-wider">Environment Stress Controller</span>
+                <h3 id="lblStressSim" class="text-lg font-extrabold text-slate-800 mt-1">Stress Mode Simulator</h3>
+                <p id="lblStressDesc" class="text-xs text-slate-500 mt-2 font-medium">Toggle drought conditions to launch the Gemini AI Agent with Google Search Grounding, strict ≤ 1.50 dS/m salinity lockout, Firebase valve sync, and Telegram/Tamil alerts.</p>
+              </div>
+
+              <div class="space-y-3 my-6">
+                <button id="btnNormal" onclick="setScenario('normal')" class="w-full py-3.5 px-5 rounded-xl font-bold text-sm bg-emerald-500 text-white shadow-md transition-all flex justify-between items-center">
+                  <span id="txtNormalCond">NORMAL CONDITIONS</span>
+                  <span>🟢</span>
+                </button>
+                <button id="btnElNino" onclick="setScenario('elnino')" class="w-full py-3.5 px-5 rounded-xl font-bold text-sm bg-slate-200 text-slate-700 hover:bg-red-500 hover:text-white transition-all flex justify-between items-center">
+                  <span id="txtDroughtCond">EL NIÑO DROUGHT MODE</span>
+                  <span>🔴</span>
+                </button>
+              </div>
+
+              <div id="lblCallInfo" class="p-3 bg-slate-100 rounded-xl text-[11px] font-semibold text-slate-600 border border-slate-200">
+                🤖 Drought stress runs the Gemini Agent loop, dispatches bilingual Telegram alerts with inline approval buttons, and speaks the Tamil warning aloud.
+              </div>
+            </div>
+          </section>
+
+          <!-- MULTI-FARMER WATER SHARING & ARBITRATION AGENT -->
+          <div class="glass-card rounded-3xl p-6 bg-white/95 border border-white/60 shadow-md space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <span class="text-xs font-extrabold text-indigo-700 uppercase">Multi-Farmer Water Arbitration Agent (Firebase + Telegram)</span>
+                <h3 class="text-lg font-extrabold text-slate-900">Community Reserve Arbitration & Surplus Sharing</h3>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="btnSeedDemoIrrigation" onclick="seedDemoMultiFarmerNetwork()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition-colors">
+                  🌱 Demo Multi-Farmer Network
+                </button>
+                <button type="button" onclick="simulateFarmerCriticalDeficit()" class="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-600 text-red-700 hover:text-white border border-red-200 text-xs font-extrabold transition-colors">
+                  🚨 Simulate Farmer Deficit (&lt;20%)
+                </button>
+                <button type="button" onclick="runWaterArbitrationAgent('manual_arbitration')" id="btnRunArbitrationAgent" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition-colors">
+                  ⚖️ Run Multi-Farmer Water Check
+                </button>
+                <button type="button" onclick="triggerWaterShareAction()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold transition-colors">
+                  🤝 Share +300 L Surplus
+                </button>
+              </div>
+            </div>
+            <p id="irrigationDemoSeedStatus" class="text-xs font-semibold text-slate-600 hidden"></p>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-100 text-slate-600 uppercase font-bold">
+                  <tr>
+                    <th class="p-3">Farmer Node</th>
+                    <th class="p-3">Crop Zone</th>
+                    <th class="p-3">Reserve Balance</th>
+                    <th class="p-3">Allocation Delta</th>
+                    <th class="p-3">Sharing Status</th>
+                  </tr>
+                </thead>
+                <tbody id="waterSharingTableBody" class="divide-y divide-slate-100 font-medium text-slate-700 tabular-nums"></tbody>
+              </table>
+            </div>
+
+            <div id="arbitrationAgentTraceBox" class="hidden space-y-3">
+              <div id="arbitrationFarmerReport"></div>
+              <details class="rounded-2xl bg-slate-950 text-white border border-slate-800 overflow-hidden">
+                <summary class="cursor-pointer select-none px-4 py-3 text-xs font-extrabold text-indigo-300 uppercase tracking-wider flex justify-between items-center gap-2 hover:bg-slate-900 transition-colors">
+                  <span>🔧 View Technical Agent Details (Arbitration &amp; Telegram Trace)</span>
+                  <span id="arbitrationAgentStatus" class="text-[11px] font-bold text-cyan-200">Ready</span>
+                </summary>
+                <div class="p-4 pt-3 space-y-2.5 text-xs border-t border-white/10">
+                  <div id="arbitrationAgentSteps" class="space-y-1.5"></div>
+                </div>
+              </details>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- PAGE 7: AI FARM ADVISOR (CROP PLANNER CALCULATOR + CHAT)        -->
+        <!-- =============================================================== -->
+        <section id="pageAdvisor" class="app-page hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+            <!-- Crop Planning Calculator -->
+            <div class="lg:col-span-2 glass-card rounded-3xl p-6 bg-white/95 border border-white/60 shadow-md space-y-4">
+              <div>
+                <span class="text-xs font-extrabold text-[#0284c7] uppercase">Interactive Crop Planner</span>
+                <h3 class="text-lg font-extrabold text-slate-900">Crop Water & Yield Calculator</h3>
+              </div>
+
+              <div class="space-y-3 text-xs">
+                <div>
+                  <label class="font-bold text-slate-600 block mb-1">Crop Selection</label>
+                  <select id="calcCrop" onchange="runCropCalculator()" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 font-bold">
+                    <option value="paddy">Paddy Rice (Food Priority)</option>
+                    <option value="sugarcane">Sugarcane (High Water)</option>
+                    <option value="wheat">Wheat Crop</option>
+                    <option value="millet">Finger Millet (Drought Tolerant)</option>
+                  </select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="font-bold text-slate-600 block mb-1">Area (Acres)</label>
+                    <input id="calcAcres" type="number" step="0.5" min="0.5" value="2.5" onchange="runCropCalculator()" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 font-bold tabular-nums" />
+                  </div>
+                  <div>
+                    <label class="font-bold text-slate-600 block mb-1">Irrigation Method</label>
+                    <select id="calcMethod" onchange="runCropCalculator()" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 font-bold">
+                      <option value="drip">Subsurface Drip (45% saved)</option>
+                      <option value="sprinkler">Micro-Sprinkler (25% saved)</option>
+                      <option value="flood">Conventional Flood</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200 space-y-2 text-xs tabular-nums">
+                <div class="flex justify-between"><span class="text-slate-600">Daily Water Needed</span><strong id="calcDailyOut" class="text-[#0284c7]">990 L/day</strong></div>
+                <div class="flex justify-between"><span class="text-slate-600">120-Day Season Volume</span><strong id="calcSeasonOut" class="text-slate-900">118,800 L</strong></div>
+                <div class="flex justify-between"><span class="text-slate-600">Drip Conservation Gain</span><strong id="calcSavingsOut" class="text-emerald-700">45% Saved</strong></div>
+                <div class="flex justify-between"><span class="text-slate-600">Tank Autonomy for Plan</span><strong id="calcDaysOut" class="text-amber-700">18.6 Days</strong></div>
+              </div>
+
+              <button type="button" onclick="askAdvisorAboutPlan()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold transition-colors">
+                Ask AI Advisor About This Crop Plan →
+              </button>
+            </div>
+
+            <!-- Full-Page Autonomous Farmer AI Advisor Agent & Chat -->
+            <div class="lg:col-span-3 glass-card rounded-3xl bg-white/95 border border-white/60 shadow-md overflow-hidden flex flex-col min-h-[540px]">
+              <div class="bg-gradient-to-r from-[#0284c7] to-[#0369a1] text-white px-5 py-3.5 flex flex-wrap justify-between items-center gap-2">
+                <div>
+                  <h3 class="text-sm font-extrabold">Farmer AI Advisor Agent (Firebase + Google Search)</h3>
+                  <p class="text-[11px] text-cyan-100">Reads your Firebase land & tank profile to build exact crop water & cultivation plans</p>
+                </div>
+                <div class="flex items-center gap-3 text-xs">
+                  <span id="advisorAgentBadge" class="text-[11px] font-extrabold text-cyan-100">Agent Ready</span>
+                  <button type="button" onclick="toggleAssistantDrawer(); switchAssistantTab('voice');" class="px-3 py-1 rounded-lg bg-white/20 hover:bg-white/30 font-extrabold">
+                    🎙️ Live Voice
+                  </button>
+                </div>
+              </div>
+
+              <div id="advisorChatMessages" class="flex-1 overflow-y-auto p-4 space-y-3 text-xs bg-slate-50/70 max-h-[340px]">
+                <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200 text-slate-700">
+                  Ask me to plant a crop (e.g., <strong>"I want to plant Tomato"</strong> or <strong>"Suggest a crop for my land"</strong>). I will read your Firebase Land Size, Water Amount &amp; Tank Size, compute cycle water sufficiency, and generate drip, mulching, spacing, fertilizer, and El Niño risk guidance.
+                </div>
+              </div>
+
+              <!-- Quick Farmer Crop Prompts -->
+              <div class="px-4 py-2 bg-slate-100/80 border-t border-slate-200 flex flex-wrap gap-2">
+                <button type="button" onclick="quickAdvisorPrompt('I want to plant Tomato')" class="px-3 py-1 rounded-lg bg-white hover:bg-sky-50 border border-slate-200 text-[11px] font-bold text-slate-700">
+                  🍅 I want to plant Tomato
+                </button>
+                <button type="button" onclick="quickAdvisorPrompt('Suggest a crop for my land')" class="px-3 py-1 rounded-lg bg-white hover:bg-sky-50 border border-slate-200 text-[11px] font-bold text-slate-700">
+                  🌱 Suggest a crop for my land
+                </button>
+                <button type="button" onclick="quickAdvisorPrompt('Can my tank sustain 2 acres of Groundnut?')" class="px-3 py-1 rounded-lg bg-white hover:bg-sky-50 border border-slate-200 text-[11px] font-bold text-slate-700">
+                  🥜 Check Groundnut Tank Budget
+                </button>
+              </div>
+
+              <form onsubmit="sendAdvisorPageChat(event)" class="p-3 border-t border-slate-200 bg-white flex gap-2">
+                <input id="advisorChatInput" type="text" placeholder="e.g. I want to plant Tomato, or Suggest a crop for my land..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#0284c7]" />
+                <button type="submit" id="btnAdvisorSend" class="px-4 py-2.5 rounded-xl bg-[#0284c7] hover:bg-sky-700 text-white text-xs font-extrabold">Ask Advisor Agent</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- STRUCTURED FARMER AI ADVISOR AGENT OUTPUT CARD -->
+          <div id="advisorAgentPlanCard" class="hidden glass-card rounded-3xl p-6 bg-white/95 border border-white/60 shadow-md space-y-5">
+            <div class="flex flex-wrap justify-between items-center gap-3 border-b border-slate-200 pb-3">
+              <div>
+                <span class="text-xs font-extrabold text-[#0284c7] uppercase">Autonomous Farmer AI Advisor Output</span>
+                <h3 id="advPlanTitle" class="text-xl font-extrabold text-slate-900">Crop Allocation & Cultivation Blueprint</h3>
+              </div>
+              <span id="advPlanSufficiencyBadge" class="text-xs font-extrabold text-emerald-700">Reserve Checked</span>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs tabular-nums">
+              <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200">
+                <span class="text-slate-500 font-bold block">Land Area to Allocate</span>
+                <p id="advPlanArea" class="text-xl font-extrabold text-[#0284c7] mt-1">—</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <span class="text-slate-500 font-bold block">Cycle Total Water</span>
+                <p id="advPlanCycleWater" class="text-xl font-extrabold text-slate-900 mt-1">—</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <span class="text-slate-500 font-bold block">Daily Requirement</span>
+                <p id="advPlanDailyWater" class="text-xl font-extrabold text-slate-900 mt-1">—</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+                <span class="text-slate-500 font-bold block">Firebase Reserve Used</span>
+                <p id="advPlanReserve" class="text-xl font-extrabold text-emerald-800 mt-1">—</p>
+              </div>
+            </div>
+
+            <div id="advPlanSufficiencyBox" class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-950"></div>
+
+            <div id="advisorFarmerReport"></div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                <span class="font-extrabold text-[#0284c7]">💧 Drip Irrigation</span>
+                <p id="advMethodDrip" class="text-slate-700 leading-relaxed"></p>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                <span class="font-extrabold text-emerald-700">🌿 Mulching Method</span>
+                <p id="advMethodMulch" class="text-slate-700 leading-relaxed"></p>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                <span class="font-extrabold text-slate-800">📏 Plant Spacing</span>
+                <p id="advMethodSpacing" class="text-slate-700 leading-relaxed"></p>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                <span class="font-extrabold text-amber-700">🧪 Fertilizer Schedule</span>
+                <p id="advMethodFertilizer" class="text-slate-700 leading-relaxed"></p>
+              </div>
+            </div>
+
+            <div id="advElNinoWarningBox" class="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-xs font-bold text-amber-950"></div>
+
+            <details class="rounded-2xl bg-slate-900 text-white border border-slate-800 overflow-hidden">
+              <summary class="cursor-pointer select-none px-4 py-3 text-xs font-extrabold text-cyan-200 uppercase tracking-wider hover:bg-slate-800/80 transition-colors">
+                🔧 View Technical Agent Details (Advisor Function Trace)
+              </summary>
+              <div class="p-4 pt-3 space-y-2 text-xs border-t border-white/10">
+                <div id="advisorAgentSteps" class="space-y-1.5"></div>
+                <div id="advisorAgentSources" class="flex flex-wrap gap-1.5 pt-1"></div>
+              </div>
+            </details>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- PAGE 8: ANALYTICS                                               -->
+        <!-- =============================================================== -->
+        <section id="pageAnalytics" class="app-page hidden space-y-6">
+          <div class="glass-card rounded-3xl p-6 bg-white/95 border border-white/60 shadow-md space-y-5">
+            <div class="flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <span class="text-xs font-extrabold text-[#0284c7] uppercase">Conservation & Capture Reports</span>
+                <h2 class="text-xl font-extrabold text-slate-900">Water Used vs. Water Saved vs. Rainfall Capture</h2>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="runWaterBudgetAgent()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition-colors">
+                  🤖 Sync AI Water Budget
+                </button>
+                <div class="flex bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1">
+                  <button type="button" onclick="switchAnalyticsPeriod('daily')" id="tabAnalyticsDaily" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-[#0284c7] shadow-sm">Daily</button>
+                  <button type="button" onclick="switchAnalyticsPeriod('weekly')" id="tabAnalyticsWeekly" class="px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600">Weekly</button>
+                  <button type="button" onclick="switchAnalyticsPeriod('monthly')" id="tabAnalyticsMonthly" class="px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600">Monthly</button>
+                </div>
+              </div>
+            </div>
+            <div class="relative h-72">
+              <canvas id="analyticsComparisonChart"></canvas>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-3xl p-6 bg-white/95 border border-white/60 shadow-md">
+            <h3 id="graphTitle" class="text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-4">Real-Time Telemetry Trends</h3>
+            <div class="relative h-72">
+              <canvas id="telemetryChart"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- PAGE 9: ALERTS                                                  -->
+        <!-- =============================================================== -->
+        <section id="pageAlerts" class="app-page hidden space-y-6">
+          <div class="glass-card rounded-3xl p-6 bg-white/95 border border-white/60 shadow-md space-y-5">
+            <div class="flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <span class="text-xs font-extrabold text-red-600 uppercase">Unified Alert Center</span>
+                <h2 class="text-xl font-extrabold text-slate-900">Drought, Heat, Rainfall & Water-Sharing Feed</h2>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="runClimateWarningAgent()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow-sm transition-colors">
+                  🛰️ Run Climate Warning Agent
+                </button>
+                <button type="button" onclick="runWaterArbitrationAgent('alerts_page')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm transition-colors">
+                  ⚖️ Run Water Arbitration Agent
+                </button>
+                <button type="button" onclick="sendActiveAlertToTelegram()" id="btnDispatchTelegram" class="px-4 py-2 rounded-xl bg-[#0284c7] hover:bg-sky-700 text-white text-xs font-extrabold shadow-sm transition-colors">
+                  ✈️ Dispatch Alert to Telegram
+                </button>
+              </div>
+            </div>
+
+            <!-- Category Filter Tabs -->
+            <div class="flex flex-wrap gap-1.5 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
+              <button type="button" onclick="filterAlerts('all')" data-alert-filter="all" class="alert-filter-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-sm">All</button>
+              <button type="button" onclick="filterAlerts('drought')" data-alert-filter="drought" class="alert-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600">Drought</button>
+              <button type="button" onclick="filterAlerts('overheat')" data-alert-filter="overheat" class="alert-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600">Overheat</button>
+              <button type="button" onclick="filterAlerts('overrain')" data-alert-filter="overrain" class="alert-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600">Over-Rainfall</button>
+              <button type="button" onclick="filterAlerts('irregular')" data-alert-filter="irregular" class="alert-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600">Irregular Rainfall</button>
+              <button type="button" onclick="filterAlerts('sharing')" data-alert-filter="sharing" class="alert-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600">Water Sharing</button>
+            </div>
+
+            <div id="alertsTelegramNote" class="hidden p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs font-bold text-sky-900"></div>
+
+            <div id="alertsFeedList" class="space-y-3"></div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- FLOATING GEMINI AI ADVISOR & LIVE VOICE ASSISTANT -->
+  <div id="geminiAssistantWidget" class="fixed bottom-5 right-5 z-[90]">
+    <button type="button" onclick="toggleAssistantDrawer()" id="btnToggleAssistant" class="px-4 py-3 rounded-full bg-[#0284c7] hover:bg-sky-700 text-white font-extrabold text-xs shadow-xl border border-white/30 flex items-center gap-2 transition-all">
+      <span>🎙️</span>
+      <span>Live Voice & Quick Chat</span>
+    </button>
+
+    <div id="assistantDrawer" class="hidden mt-3 w-[360px] max-w-[92vw] glass-card bg-white/95 backdrop-blur-xl rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col">
+      <div class="bg-gradient-to-r from-[#0284c7] to-[#0369a1] text-white px-4 py-3 flex justify-between items-center">
+        <div>
+          <p class="text-xs font-extrabold tracking-wide">AQUA-NEXUS GEMINI ASSISTANT</p>
+          <p class="text-[10px] text-cyan-100">Search Grounded Chat & Live Voice (EN / தமிழ்)</p>
+        </div>
+        <button type="button" onclick="toggleAssistantDrawer()" class="text-white/80 hover:text-white text-sm font-bold px-2">✕</button>
+      </div>
+
+      <div class="flex bg-slate-100 p-1 gap-1 border-b border-slate-200">
+        <button type="button" id="tabChatMode" onclick="switchAssistantTab('chat')" class="w-1/2 py-1.5 rounded-2xl text-xs font-extrabold bg-white text-[#0284c7] shadow-sm">💬 Gemini Chat</button>
+        <button type="button" id="tabVoiceMode" onclick="switchAssistantTab('voice')" class="w-1/2 py-1.5 rounded-2xl text-xs font-extrabold text-slate-600">🎙️ Live Voice</button>
+      </div>
+
+      <div id="panelChatMode" class="flex flex-col h-80">
+        <div class="px-3 py-1.5 bg-slate-50 border-b border-slate-200 flex justify-between items-center text-[11px]">
+          <span class="font-bold text-slate-500">Model: <span id="chatModelLabel" class="text-[#0284c7]">gemini-4-hydrogen</span></span>
+          <label class="flex items-center gap-1.5 font-bold text-slate-600 cursor-pointer">
+            <input type="checkbox" id="chkFastChat" onchange="updateChatModelLabel()" class="rounded" />
+            <span>Fast (Flash-Lite)</span>
+          </label>
+        </div>
+        <div id="chatMessages" class="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs">
+          <div class="p-2.5 rounded-2xl bg-sky-50 border border-sky-100 text-slate-700">
+            Ask about Niño 3.4 anomalies, Cauvery delta rainfall, salinity lockouts (≤ 1.50 dS/m), or crop quotas in English or தமிழ்.
+          </div>
+        </div>
+        <form onsubmit="sendChatMessage(event)" class="p-2.5 border-t border-slate-200 flex gap-2 bg-white">
+          <input id="chatInput" type="text" placeholder="Ask AQUA-NEXUS AI..." class="flex-1 px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#0284c7]" />
+          <button type="submit" id="btnSendChat" class="px-3.5 py-2 rounded-xl bg-[#0284c7] text-white text-xs font-extrabold hover:bg-sky-700">Send</button>
+        </form>
+      </div>
+
+      <div id="panelVoiceMode" class="hidden flex flex-col h-80 p-4 justify-between">
+        <div class="space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-extrabold text-slate-700">Gemini 3.8 Live Audio</span>
+            <span id="liveVoiceStatus" class="text-[11px] font-bold text-slate-600">Idle</span>
+          </div>
+          <p class="text-[11px] text-slate-500">Speak directly in English or Tamil about water stress, valves, or crop irrigation.</p>
+        </div>
+
+        <div id="liveTranscriptBox" class="flex-1 my-3 p-3 rounded-2xl bg-slate-50 border border-slate-200 overflow-y-auto text-xs space-y-1.5 text-slate-700">
+          <p class="text-slate-400 italic">Live conversation transcripts will appear here...</p>
+        </div>
+
+        <div class="flex gap-2">
+          <button type="button" id="btnStartLiveVoice" onclick="startLiveVoiceSession()" class="w-full py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition-all">
+            🎙️ Start Voice Conversation
+          </button>
+          <button type="button" id="btnStopLiveVoice" onclick="stopLiveVoiceSession()" class="hidden w-full py-2.5 rounded-2xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold shadow-sm transition-all">
+            ⏹️ End Voice Session
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

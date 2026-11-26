@@ -1,0 +1,104 @@
+/* AQUA-NEXUS Global Styles & Cartoon Weather Animations */
+.glass-card {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.bg-agri-full {
+  background-image: linear-gradient(135deg, #064e3b 0%, #0f766e 45%, #0369a1 100%);
+}
+
+.bg-house-full {
+  background-image: linear-gradient(135deg, #1e1b4b 0%, #1e40af 50%, #0284c7 100%);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes sunPulseRotate {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.07); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+@keyframes heatShimmer {
+  0%, 100% { transform: translateY(0px) scaleY(1); opacity: 0.7; }
+  50% { transform: translateY(-6px) scaleY(1.08); opacity: 0.3; }
+}
+
+@keyframes sweatFall {
+  0% { transform: translateY(0px); opacity: 0.95; }
+  80% { opacity: 0.85; }
+  100% { transform: translateY(18px); opacity: 0; }
+}
+
+@keyframes cloudDrift {
+  0%, 100% { transform: translateX(-6px); }
+  50% { transform: translateX(8px); }
+}
+
+@keyframes rainStreak {
+  0% { transform: translate(0px, -12px); opacity: 0; }
+  20% { opacity: 0.9; }
+  100% { transform: translate(-10px, 85px); opacity: 0; }
+}
+
+@keyframes waterOverflowRipple {
+  0% { transform: scaleX(0.95); opacity: 0.85; }
+  50% { transform: scaleX(1.06); opacity: 0.45; }
+  100% { transform: scaleX(0.95); opacity: 0.85; }
+}
+
+@keyframes gentleSway {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(2.5deg); }
+}
+
+.anim-sun {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sunPulseRotate 14s linear infinite;
+}
+
+.anim-heat {
+  animation: heatShimmer 1.8s ease-in-out infinite;
+}
+
+.anim-sweat {
+  animation: sweatFall 1.3s ease-in infinite;
+}
+
+.anim-cloud {
+  animation: cloudDrift 5s ease-in-out infinite;
+}
+
+.anim-rain-1 { animation: rainStreak 0.9s linear infinite; }
+.anim-rain-2 { animation: rainStreak 0.9s linear 0.3s infinite; }
+.anim-rain-3 { animation: rainStreak 0.9s linear 0.6s infinite; }
+
+.anim-overflow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: waterOverflowRipple 1.6s ease-in-out infinite;
+}
+
+.anim-sway {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: gentleSway 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-sun,
+  .anim-heat,
+  .anim-sweat,
+  .anim-cloud,
+  .anim-rain-1,
+  .anim-rain-2,
+  .anim-rain-3,
+  .anim-overflow,
+  .anim-sway {
+    animation: none !important;
+  }
+}

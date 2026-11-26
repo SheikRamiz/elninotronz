@@ -1,0 +1,7 @@
+{
+  "name": "AQUA-NEXUS",
+  "description": "Smart Water Decision Engine for agricultural and household telemetry monitoring.",
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
