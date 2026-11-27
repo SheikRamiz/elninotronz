@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AQUA-NEXUS | Smart Water Decision Engine</title>
-  <meta name="description" content="Smart Water Decision Engine for agricultural and household telemetry monitoring." />
-  <meta property="og:title" content="AQUA-NEXUS | Smart Water Decision Engine" />
-  <meta property="og:description" content="Smart Water Decision Engine for agricultural and household telemetry monitoring." />
+  <title>El-NinoTronz | Smart Water Decision Engine</title>
+  <meta name="description" content="Smart Water Decision Engine for agricultural and household telemetry monitoring powered by Windy API and Gemini AI." />
+  <meta property="og:title" content="El-NinoTronz | Smart Water Decision Engine" />
+  <meta property="og:description" content="Smart Water Decision Engine for agricultural and household telemetry monitoring powered by Windy API and Gemini AI." />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <!-- Firebase SDKs (v8 Compat) -->
@@ -720,6 +720,24 @@
                   <span class="text-[11px] font-bold text-red-700">Stress 80+ / Flood</span>
                 </div>
                 <p class="text-xs text-red-800">Super El Niño drought, >1.50 dS/m salinity lock, or tank overflow flood.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- OFFICIAL WINDY WEATHER API INTEGRATION PANEL -->
+          <div class="glass-card rounded-3xl p-6 bg-white/95 border border-white/60 shadow-md space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <span class="text-xs font-extrabold text-[#0284c7] uppercase tracking-wider">Official Weather Intelligence</span>
+                <h3 class="text-xl font-extrabold text-slate-900">Windy Point Forecast API v2 (GFS Model)</h3>
+              </div>
+              <button type="button" onclick="fetchLiveWindyWeather()" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-extrabold shadow-sm transition-colors">
+                🌦️ Fetch Live Windy Forecast
+              </button>
+            </div>
+            <div id="windyForecastResults">
+              <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+                Click <strong>Fetch Live Windy Forecast</strong> to query real meteorological parameters (Temperature, humidity, precipitation, wind speed, gusts, pressure, dew point, cloud cover) using your farm coordinates via the official Windy API.
               </div>
             </div>
           </div>

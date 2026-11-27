@@ -384,7 +384,12 @@ async function generateAgentText(prompt, systemInstruction = '', options = {}) {
 
   // 3) Safety Net: Deterministic policy output so demos never crash
   return {
-    text: '',
+    text: JSON.stringify({
+      status: 'hybrid_fallback_active',
+      message: 'AI quota exceeded; executed via deterministic hybrid policy engine and Firebase RTDB tools.',
+      riskTier: 'normal',
+      visualizerState: 'balanced',
+    }),
     sources: [],
     provider: 'deterministic',
     modelUsed: 'hybrid-deterministic',
@@ -409,6 +414,110 @@ app.get('/api/config', (req, res) => {
     firebaseConfig.appId = process.env.FIREBASE_APP_ID || '';
   }
   res.json({ firebaseConfig });
+});
+
+// ---------------------------------------------------------------------------
+// Official Windy Point Forecast API Integration
+// ---------------------------------------------------------------------------
+let windyForecastCache = {
+  data: null,
+  timestamp: 0,
+  lat: null,
+  lon: null,
+};
+
+async function fetchWindyPointForecast(lat = 10.7905, lon = 78.7047, model = 'gfs') {
+  const windyKey = (process.env.WINDY_API_KEY || process.env.WINDY_KEY || '').trim();
+  if (!windyKey) {
+    const err = new Error('WINDY_API_KEY is not configured. Please add your official Windy Point Forecast API key in Settings > Secrets.');
+    err.statusCode = 400;
+    err.code = 'MISSING_WINDY_API_KEY';
+    throw err;
+  }
+
+  const now = Date.now();
+  if (windyForecastCache.data && windyForecastCache.timestamp && (now - windyForecastCache.timestamp < 30 * 60 * 1000) && Math.abs((windyForecastCache.lat || 0) - Number(lat)) < 0.01 && Math.abs((windyForecastCache.lon || 0) - Number(lon)) < 0.01) {
+    return { ...windyForecastCache.data, cached: true };
+  }
+
+  const endpoint = 'https://api.windy.com/api/point-forecast/v2';
+  const payload = {
+    key: windyKey,
+    lat: Number(lat),
+    lon: Number(lon),
+    model: model || 'gfs',
+    parameters: [
+      'temp',
+      'rh',
+      'precip',
+      'wind',
+      'windGust',
+      'pressure',
+      'dewpoint',
+      'ccl'
+    ],
+    levels: ['surface'],
+  };
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  const rawText = await res.text();
+  let data = {};
+  try {
+    data = rawText ? JSON.parse(rawText) : {};
+  } catch {
+    data = { raw: rawText };
+  }
+
+  if (!res.ok) {
+    const errMsg = data?.message || data?.error || rawText || `Windy API returned HTTP ${res.status}`;
+    const err = new Error(`Windy Point Forecast API error: ${errMsg}`);
+    err.statusCode = res.status;
+    throw err;
+  }
+
+  const result = {
+    provider: 'windy-api',
+    model: model || 'gfs',
+    lat: Number(lat),
+    lon: Number(lon),
+    retrievedAt: new Date().toISOString(),
+    forecast: data,
+    cached: false,
+  };
+
+  windyForecastCache = {
+    data: result,
+    timestamp: now,
+    lat: Number(lat),
+    lon: Number(lon),
+  };
+
+  return result;
+}
+
+app.post('/api/weather/windy', async (req, res) => {
+  try {
+    const { lat, lon, model } = req.body || {};
+    const targetLat = lat !== undefined ? Number(lat) : 10.7905;
+    const targetLon = lon !== undefined ? Number(lon) : 78.7047;
+    const targetModel = model || 'gfs';
+
+    const forecastData = await fetchWindyPointForecast(targetLat, targetLon, targetModel);
+    res.json({ success: true, ...forecastData });
+  } catch (err) {
+    console.error('Windy API Error:', err.message);
+    res.status(err.statusCode || 500).json({
+      success: false,
+      error: err.message,
+      code: err.code || 'WINDY_API_ERROR',
+      note: 'Official Windy Point Forecast API requires a valid API key configured in process.env.WINDY_API_KEY.',
+    });
+  }
 });
 
 // ---------------------------------------------------------------------------

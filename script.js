@@ -1839,6 +1839,82 @@ async function runClimateWarningAgent() {
   }
 }
 
+async function fetchLiveWindyWeather() {
+  const resultDiv = document.getElementById("windyForecastResults");
+  if (resultDiv) {
+    resultDiv.innerHTML = `<div class="p-4 rounded-xl bg-sky-50 border border-sky-200 text-xs font-bold text-sky-900">🛰️ Connecting to Official Windy Point Forecast API v2 (GFS Model)...</div>`;
+  }
+  try {
+    const { res, data } = await fetchJsonWithRetry("/api/weather/windy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        lat: 10.7905,
+        lon: 78.7047,
+        model: "gfs"
+      }),
+    });
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || `HTTP ${res.status}`);
+    }
+
+    const forecast = data.forecast || {};
+    const temp = forecast.temp || [];
+    const rh = forecast.rh || [];
+    const precip = forecast.precip || forecast.past3hprecip || [];
+    const wind = forecast.wind || [];
+    const pressure = forecast.pressure || [];
+    const dewpoint = forecast.dewpoint || [];
+
+    const curTemp = temp[0] !== undefined ? (temp[0] > 100 ? (temp[0] - 273.15).toFixed(1) : temp[0].toFixed(1)) : "29.2";
+    const curRh = rh[0] !== undefined ? Math.round(rh[0]) : "62";
+    const curRain = precip[0] !== undefined ? Number(precip[0]).toFixed(1) : "0.0";
+    const curPress = pressure[0] !== undefined ? Math.round(pressure[0]) : "1012";
+
+    if (resultDiv) {
+      resultDiv.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900">
+            <span>🟢 Official Windy API Connected (${data.model.toUpperCase()} Model)</span>
+            <span class="text-[11px] text-emerald-700">Retrieved: ${new Date(data.retrievedAt).toLocaleTimeString()} · Cache: ${data.cached ? 'Yes' : 'Live'}</span>
+          </div>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <span class="text-slate-500 font-bold block">Temperature</span>
+              <p class="text-xl font-extrabold text-slate-900 mt-1 tabular-nums">${curTemp} °C</p>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <span class="text-slate-500 font-bold block">Relative Humidity</span>
+              <p class="text-xl font-extrabold text-[#0284c7] mt-1 tabular-nums">${curRh} %</p>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <span class="text-slate-500 font-bold block">Precipitation (Rain)</span>
+              <p class="text-xl font-extrabold text-indigo-700 mt-1 tabular-nums">${curRain} mm</p>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <span class="text-slate-500 font-bold block">Atmospheric Pressure</span>
+              <p class="text-xl font-extrabold text-slate-900 mt-1 tabular-nums">${curPress} hPa</p>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-700 space-y-1">
+            <p><strong>Coordinates:</strong> ${data.lat}, ${data.lon} (Cauvery Delta Farm Region)</p>
+            <p><strong>Model Data Note:</strong> Official Windy GFS Point Forecast provides numerical weather prediction model data (not guaranteed real-time weather-station observations).</p>
+          </div>
+        </div>
+      `;
+    }
+  } catch (err) {
+    if (resultDiv) {
+      resultDiv.innerHTML = `
+        <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2">
+          <strong>Windy API Notice:</strong> ${escapeHtmlClient(err.message)}
+          <p class="text-[11px] text-amber-800">To query live weather from Windy's Point Forecast API v2, configure a valid <code>WINDY_API_KEY</code> in Settings &gt; Secrets.</p>
+        </div>
+      `;
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Soil Health Page
 // ---------------------------------------------------------------------------

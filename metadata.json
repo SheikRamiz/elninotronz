@@ -1,6 +1,6 @@
 {
-  "name": "AQUA-NEXUS",
-  "description": "Smart Water Decision Engine for agricultural and household telemetry monitoring.",
+  "name": "El-NinoTronz",
+  "description": "Smart Water Decision Engine for agricultural and household telemetry monitoring powered by Windy Weather API and Gemini AI.",
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
   ]
